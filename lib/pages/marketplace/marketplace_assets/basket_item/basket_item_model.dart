@@ -6,6 +6,10 @@ import 'package:flutter/material.dart';
 class BasketItemModel extends FlutterFlowModel<BasketItemWidget> {
   ///  Local state fields for this component.
 
+  /// True while an approval transaction is running. Disables the Approve
+  /// button so a double tap cannot start a second approval.
+  bool approving = false;
+
   bool allItemQuantsZero = true;
 
   int index = 0;

@@ -59,7 +59,8 @@ class _FlutterFlowIconButtonState extends State<FlutterFlowIconButton> {
     final isFontAwesome = widget.icon is FaIcon;
     if (isFontAwesome) {
       FaIcon icon = widget.icon as FaIcon;
-      effectiveIcon = FaIcon(
+      // font_awesome_flutter 11: FaIcon extends Icon and exposes IconData.
+      effectiveIcon = Icon(
         icon.icon,
         size: icon.size,
       );

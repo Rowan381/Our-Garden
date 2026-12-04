@@ -1,3 +1,6 @@
+// Secrets are NOT stored in this file. They are injected at runtime from
+// Google Secret Manager (see firebase/functions/README.md):
+//   STRIPE_SECRET_KEY, OPENAI_API_KEY
 const axios = require("axios").default;
 const qs = require("qs");
 
@@ -7,7 +10,7 @@ function createStripeGroup() {
   return {
     baseUrl: `https://api.stripe.com/v1`,
     headers: {
-      Authorization: `Bearer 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`,
+      Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
       "Content-Type": `application/x-www-form-urlencoded`,
     },
   };
@@ -22,7 +25,7 @@ async function _retrieveAccountInfoCall(context, ffVariables) {
 
   var url = `${stripeGroup.baseUrl}/accounts/${accountID}`;
   var headers = {
-    Authorization: `Bearer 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`,
+    Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
     "Content-Type": `application/x-www-form-urlencoded`,
   };
   var params = {};
@@ -47,7 +50,7 @@ async function _retrieveSessionCall(context, ffVariables) {
 
   var url = `${stripeGroup.baseUrl}/checkout/sessions/${sessionID}`;
   var headers = {
-    Authorization: `Bearer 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`,
+    Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
     "Content-Type": `application/x-www-form-urlencoded`,
   };
   var params = {};
@@ -75,7 +78,7 @@ async function _accountsCall(context, ffVariables) {
 
   var url = `${stripeGroup.baseUrl}/accounts`;
   var headers = {
-    Authorization: `Bearer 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`,
+    Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
     "Content-Type": `application/x-www-form-urlencoded`,
   };
   var params = {
@@ -113,7 +116,7 @@ async function _createAccountLinkCall(context, ffVariables) {
 
   var url = `${stripeGroup.baseUrl}/account_links`;
   var headers = {
-    Authorization: `Bearer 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`,
+    Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
     "Content-Type": `application/x-www-form-urlencoded`,
   };
   var params = {
@@ -155,7 +158,7 @@ async function _sessionsCall(context, ffVariables) {
 
   var url = `${stripeGroup.baseUrl}/checkout/sessions`;
   var headers = {
-    Authorization: `Bearer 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`,
+    Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
     "Content-Type": `application/x-www-form-urlencoded`,
   };
   var params = {
@@ -296,7 +299,7 @@ function createOpenAIChatGPTGroup() {
   return {
     baseUrl: `https://api.openai.com/v1`,
     headers: {
-      bearer: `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`,
+      bearer: `${process.env.OPENAI_API_KEY}`,
       "OpenAI-Beta": `assistants=v2`,
     },
   };
@@ -310,9 +313,9 @@ async function _runCall(context, ffVariables) {
 
   var url = `${openAIChatGPTGroup.baseUrl}/threads/${threadId}/runs`;
   var headers = {
-    bearer: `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`,
+    bearer: `${process.env.OPENAI_API_KEY}`,
     "OpenAI-Beta": `assistants=v2`,
-    Authorization: `bearer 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`,
+    Authorization: `bearer ${process.env.OPENAI_API_KEY}`,
     "Content-Type": `Application/Json`,
   };
   var params = {};
@@ -345,9 +348,9 @@ async function _retrieverunCall(context, ffVariables) {
 
   var url = `${openAIChatGPTGroup.baseUrl}/threads/${threadId}/runs/${runId}`;
   var headers = {
-    bearer: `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`,
+    bearer: `${process.env.OPENAI_API_KEY}`,
     "OpenAI-Beta": `assistants=v2`,
-    Authorization: `bearer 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`,
+    Authorization: `bearer ${process.env.OPENAI_API_KEY}`,
     "Content-Type": `application/json`,
   };
   var params = {};
@@ -370,9 +373,9 @@ async function _messageCall(context, ffVariables) {
 
   var url = `${openAIChatGPTGroup.baseUrl}/threads/${threadId}/messages`;
   var headers = {
-    bearer: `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`,
+    bearer: `${process.env.OPENAI_API_KEY}`,
     "OpenAI-Beta": `assistants=v2`,
-    Authorization: `Bearer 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`,
+    Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
     "Content-Type": `Application/Json`,
     "OpenAI-Beta": `assistants=v2`,
   };
@@ -405,9 +408,9 @@ async function _threadsCall(context, ffVariables) {
 
   var url = `${openAIChatGPTGroup.baseUrl}/threads`;
   var headers = {
-    bearer: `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`,
+    bearer: `${process.env.OPENAI_API_KEY}`,
     "OpenAI-Beta": `assistants=v2`,
-    Authorization: `Bearer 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`,
+    Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
   };
   var params = {};
   var ffApiRequestBody = undefined;
@@ -428,9 +431,9 @@ async function _messagesCall(context, ffVariables) {
 
   var url = `${openAIChatGPTGroup.baseUrl}/threads/${threadId}/messages`;
   var headers = {
-    bearer: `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`,
+    bearer: `${process.env.OPENAI_API_KEY}`,
     "OpenAI-Beta": `assistants=v2`,
-    Authorization: `bearer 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`,
+    Authorization: `bearer ${process.env.OPENAI_API_KEY}`,
     "Content-Type": `Application/Json`,
   };
   var params = { limit: 1 };
@@ -454,7 +457,7 @@ async function _stripeTroubleshootCall(context, ffVariables) {
   var url = `https://api.stripe.com/v1/accounts`;
   var headers = {
     "Content-Type": `application/JSON`,
-    Authorization: `Bearer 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`,
+    Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
   };
   var params = {};
   var ffApiRequestBody = `

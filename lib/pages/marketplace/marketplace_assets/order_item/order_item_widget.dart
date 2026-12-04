@@ -1,6 +1,6 @@
 import '/auth/firebase_auth/auth_util.dart';
-import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
+import '/backend/marketplace/order_payments.dart';
 import '/backend/firebase_storage/storage.dart';
 import '/backend/push_notifications/push_notifications_util.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
@@ -56,18 +56,12 @@ class _OrderItemWidgetState extends State<OrderItemWidget> {
             _model.currOrder?.stripeSessionID != '')) {
           return;
         }
-        _model.retrievedSessionLoad =
-            await StripeGroup.retrieveSessionCall.call(
-          sessionID: _model.currOrder?.stripeSessionID,
-        );
+        // The server checks the payment with Stripe and marks the order
+        // paid; the app can no longer write `buyerPaid` itself.
+        final paymentStatus =
+            await confirmOrderPayment(_model.currOrder!.reference);
 
-        if (StripeGroup.retrieveSessionCall.paymentStatus(
-              (_model.retrievedSessionLoad?.jsonBody ?? ''),
-            ) ==
-            'paid') {
-          await _model.currOrder!.reference.update(createOrdersRecordData(
-            buyerPaid: true,
-          ));
+        if (paymentStatus.newlyPaid) {
           _model.pendingOrderChat = await queryChatsRecordOnce(
             queryBuilder: (chatsRecord) => chatsRecord
                 .where(

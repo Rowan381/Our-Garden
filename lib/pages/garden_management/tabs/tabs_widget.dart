@@ -118,6 +118,147 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  // ---------------------------------------------------------------------------
+  // Restyled header + tabs (matches Home / Marketplace: Inter, soft blue)
+  // ---------------------------------------------------------------------------
+
+  Widget _buildPageHeader(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final index = _model.tabBarCurrentIndex1;
+    final title = index == 0
+        ? 'My Gardens'
+        : index == 1
+            ? 'My Tasks'
+            : 'My Plants';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 12.0),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              style: GoogleFonts.inter(
+                fontSize: 24.0,
+                fontWeight: FontWeight.w700,
+                color: theme.primaryText,
+              ),
+            ),
+            const SizedBox(height: 2.0),
+            Text(
+              dateTimeFormat("MMMEd", getCurrentTimestamp),
+              style: GoogleFonts.inter(
+                fontSize: 14.0,
+                color: theme.secondaryText,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSegmentedTabs(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final blue = theme.secondary;
+
+    Widget segment(String label, int index) {
+      final selected = _model.tabBarCurrentIndex1 == index;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => _model.tabBarController1!.animateTo(index),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(vertical: 10.0),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color:
+                  selected ? theme.secondaryBackground : Colors.transparent,
+              borderRadius: BorderRadius.circular(10.0),
+              boxShadow: selected
+                  ? const [
+                      BoxShadow(
+                        blurRadius: 4.0,
+                        color: Color(0x14000000),
+                        offset: Offset(0.0, 1.0),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 14.0,
+                fontWeight: FontWeight.w600,
+                color: selected ? theme.primaryText : theme.secondaryText,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 12.0),
+      child: Container(
+        padding: const EdgeInsets.all(4.0),
+        decoration: BoxDecoration(
+          color: blue.withOpacity(0.10),
+          borderRadius: BorderRadius.circular(14.0),
+        ),
+        child: Row(
+          children: [
+            segment('Gardens', 0),
+            segment('Tasks', 1),
+            segment('Plants', 2),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _gardensEmptyState(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final blue = theme.secondary;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32.0, 40.0, 32.0, 32.0),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 64.0,
+            height: 64.0,
+            decoration: BoxDecoration(
+              color: blue.withOpacity(0.10),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.yard_outlined, size: 30.0, color: blue),
+          ),
+          const SizedBox(height: 14.0),
+          Text(
+            'No gardens yet',
+            style: GoogleFonts.inter(
+              fontSize: 17.0,
+              fontWeight: FontWeight.w600,
+              color: theme.primaryText,
+            ),
+          ),
+          const SizedBox(height: 4.0),
+          Text(
+            'Tap + to add your first garden.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(fontSize: 14.0, color: theme.secondaryText),
+          ),
+        ],
+      ),
+    );
+  }
+
+
   @override
   Widget build(BuildContext context) {
     return Builder(
@@ -145,64 +286,8 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                             alignment: AlignmentDirectional(0.0, -1.0),
                             child: Column(
                               children: [
-                                Align(
-                                  alignment: Alignment(0.0, 0),
-                                  child: TabBar(
-                                    labelColor: FlutterFlowTheme.of(context)
-                                        .primaryText,
-                                    unselectedLabelColor:
-                                        FlutterFlowTheme.of(context)
-                                            .secondaryText,
-                                    labelStyle: FlutterFlowTheme.of(context)
-                                        .titleMedium
-                                        .override(
-                                          font: GoogleFonts.ibmPlexMono(
-                                            fontWeight:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleMedium
-                                                    .fontWeight,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleMedium
-                                                    .fontStyle,
-                                          ),
-                                          fontSize: 15.0,
-                                          letterSpacing: 0.0,
-                                          fontWeight:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleMedium
-                                                  .fontWeight,
-                                          fontStyle:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleMedium
-                                                  .fontStyle,
-                                        ),
-                                    unselectedLabelStyle: TextStyle(),
-                                    indicatorColor:
-                                        FlutterFlowTheme.of(context).primary,
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        0.0, 150.0, 0.0, 0.0),
-                                    tabs: [
-                                      Tab(
-                                        text: 'Gardens',
-                                      ),
-                                      Tab(
-                                        text: 'Tasks',
-                                      ),
-                                      Tab(
-                                        text: 'Plants',
-                                      ),
-                                    ],
-                                    controller: _model.tabBarController1,
-                                    onTap: (i) async {
-                                      [
-                                        () async {},
-                                        () async {},
-                                        () async {}
-                                      ][i]();
-                                    },
-                                  ),
-                                ),
+                                _buildPageHeader(context),
+                                _buildSegmentedTabs(context),
                                 Expanded(
                                   child: TabBarView(
                                     controller: _model.tabBarController1,
@@ -261,15 +346,13 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                   autofocus: false,
                                                   obscureText: false,
                                                   decoration: InputDecoration(
-                                                    labelText:
-                                                        'Search Gardens...',
+                                                    hintText: 'Search Gardens', prefixIcon: Icon(Icons.search_rounded, size: 20.0, color: FlutterFlowTheme.of(context).secondary),
                                                     labelStyle:
                                                         FlutterFlowTheme.of(
                                                                 context)
                                                             .labelMedium
                                                             .override(
-                                                              font: GoogleFonts
-                                                                  .ibmPlexMono(
+                                                              font: GoogleFonts.inter(
                                                                 fontWeight: FlutterFlowTheme.of(
                                                                         context)
                                                                     .labelMedium
@@ -297,8 +380,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                 context)
                                                             .labelMedium
                                                             .override(
-                                                              font: GoogleFonts
-                                                                  .ibmPlexMono(
+                                                              font: GoogleFonts.inter(
                                                                 fontWeight: FlutterFlowTheme.of(
                                                                         context)
                                                                     .labelMedium
@@ -321,28 +403,12 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                       .labelMedium
                                                                       .fontStyle,
                                                             ),
-                                                    enabledBorder:
-                                                        OutlineInputBorder(
-                                                      borderSide: BorderSide(
-                                                        color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .secondary,
-                                                        width: 2.0,
-                                                      ),
+                                                    enabledBorder: OutlineInputBorder(borderSide: BorderSide.none,
                                                       borderRadius:
                                                           BorderRadius.circular(
                                                               20.0),
                                                     ),
-                                                    focusedBorder:
-                                                        OutlineInputBorder(
-                                                      borderSide: BorderSide(
-                                                        color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .primary,
-                                                        width: 2.0,
-                                                      ),
+                                                    focusedBorder: OutlineInputBorder(borderSide: BorderSide.none,
                                                       borderRadius:
                                                           BorderRadius.circular(
                                                               20.0),
@@ -374,15 +440,13 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                               20.0),
                                                     ),
                                                     filled: true,
-                                                    fillColor:
-                                                        Color(0xFFEDF7FF),
+                                                    fillColor: FlutterFlowTheme.of(context).secondary.withOpacity(0.08),
                                                   ),
                                                   style: FlutterFlowTheme.of(
                                                           context)
                                                       .bodyMedium
                                                       .override(
-                                                        font: GoogleFonts
-                                                            .ibmPlexMono(
+                                                        font: GoogleFonts.inter(
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
                                                                       context)
@@ -457,7 +521,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                             Color>(
                                                                       FlutterFlowTheme.of(
                                                                               context)
-                                                                          .primary,
+                                                                          .secondary,
                                                                     ),
                                                                   ),
                                                                 ),
@@ -466,6 +530,9 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                             List<GardensRecord>
                                                                 columnGardensRecordList =
                                                                 snapshot.data!;
+                                                            if (columnGardensRecordList.isEmpty) {
+                                                              return _gardensEmptyState(context);
+                                                            }
 
                                                             return Column(
                                                               mainAxisSize:
@@ -504,9 +571,9 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                           BoxDecoration(
                                                                         color: FlutterFlowTheme.of(context)
                                                                             .secondaryBackground,
-                                                                        borderRadius:
+                                                                        boxShadow: [BoxShadow(blurRadius: 8.0, color: Color(0x1A0F1113), offset: Offset(0.0, 2.0))], borderRadius:
                                                                             BorderRadius.circular(24.0),
-                                                                      ),
+                                                                      ), clipBehavior: Clip.antiAlias,
                                                                       child:
                                                                           Stack(
                                                                         children: [
@@ -522,7 +589,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                   replacement: '…',
                                                                                 ),
                                                                                 style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                      font: GoogleFonts.ibmPlexMono(
+                                                                                      font: GoogleFonts.inter(
                                                                                         fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                         fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                       ),
@@ -546,7 +613,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                 ),
                                                                                 maxLines: 1,
                                                                                 style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                      font: GoogleFonts.ibmPlexMono(
+                                                                                      font: GoogleFonts.inter(
                                                                                         fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                         fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                       ),
@@ -628,18 +695,18 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                 },
                                                                                 text: 'View Details',
                                                                                 options: FFButtonOptions(
-                                                                                  width: 95.0,
+                                                                                  width: 110.0,
                                                                                   height: 30.0,
                                                                                   padding: EdgeInsetsDirectional.fromSTEB(2.0, 0.0, 2.0, 0.0),
                                                                                   iconPadding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
                                                                                   color: FlutterFlowTheme.of(context).secondary,
                                                                                   textStyle: FlutterFlowTheme.of(context).titleSmall.override(
-                                                                                        font: GoogleFonts.ibmPlexMono(
+                                                                                        font: GoogleFonts.inter(
                                                                                           fontWeight: FontWeight.w500,
                                                                                           fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
                                                                                         ),
                                                                                         color: Colors.white,
-                                                                                        fontSize: 8.0,
+                                                                                        fontSize: 12.0,
                                                                                         letterSpacing: 0.0,
                                                                                         fontWeight: FontWeight.w500,
                                                                                         fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
@@ -715,7 +782,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                             Color>(
                                                                       FlutterFlowTheme.of(
                                                                               context)
-                                                                          .primary,
+                                                                          .secondary,
                                                                     ),
                                                                   ),
                                                                 ),
@@ -762,9 +829,9 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                           BoxDecoration(
                                                                         color: FlutterFlowTheme.of(context)
                                                                             .secondaryBackground,
-                                                                        borderRadius:
+                                                                        boxShadow: [BoxShadow(blurRadius: 8.0, color: Color(0x1A0F1113), offset: Offset(0.0, 2.0))], borderRadius:
                                                                             BorderRadius.circular(24.0),
-                                                                      ),
+                                                                      ), clipBehavior: Clip.antiAlias,
                                                                       child:
                                                                           Stack(
                                                                         children: [
@@ -781,7 +848,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                 ),
                                                                                 maxLines: 1,
                                                                                 style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                      font: GoogleFonts.ibmPlexMono(
+                                                                                      font: GoogleFonts.inter(
                                                                                         fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                         fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                       ),
@@ -806,7 +873,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                 ),
                                                                                 maxLines: 1,
                                                                                 style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                      font: GoogleFonts.ibmPlexMono(
+                                                                                      font: GoogleFonts.inter(
                                                                                         fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                         fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                       ),
@@ -888,18 +955,18 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                 },
                                                                                 text: 'View Details',
                                                                                 options: FFButtonOptions(
-                                                                                  width: 100.0,
+                                                                                  width: 110.0,
                                                                                   height: 30.0,
                                                                                   padding: EdgeInsetsDirectional.fromSTEB(2.0, 0.0, 2.0, 0.0),
                                                                                   iconPadding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
                                                                                   color: FlutterFlowTheme.of(context).secondary,
                                                                                   textStyle: FlutterFlowTheme.of(context).titleSmall.override(
-                                                                                        font: GoogleFonts.ibmPlexMono(
+                                                                                        font: GoogleFonts.inter(
                                                                                           fontWeight: FontWeight.w500,
                                                                                           fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
                                                                                         ),
                                                                                         color: Colors.white,
-                                                                                        fontSize: 8.0,
+                                                                                        fontSize: 12.0,
                                                                                         letterSpacing: 0.0,
                                                                                         fontWeight: FontWeight.w500,
                                                                                         fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
@@ -947,16 +1014,10 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                   minHeight: 400.0,
                                                 ),
                                                 decoration: BoxDecoration(
-                                                  color: Color(0xFFD1F3FF),
+                                                  color: Colors.transparent,
                                                   borderRadius:
                                                       BorderRadius.circular(
                                                           24.0),
-                                                  border: Border.all(
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .secondary,
-                                                    width: 2.0,
-                                                  ),
                                                 ),
                                                 child: Align(
                                                   alignment:
@@ -989,7 +1050,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                       Color>(
                                                                 FlutterFlowTheme.of(
                                                                         context)
-                                                                    .primary,
+                                                                    .secondary,
                                                               ),
                                                             ),
                                                           ),
@@ -1054,7 +1115,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                         style: FlutterFlowTheme.of(context)
                                                                             .bodyMedium
                                                                             .override(
-                                                                              font: GoogleFonts.ibmPlexMono(
+                                                                              font: GoogleFonts.inter(
                                                                                 fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                 fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                               ),
@@ -1101,7 +1162,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                         style: FlutterFlowTheme.of(context)
                                                                             .bodyMedium
                                                                             .override(
-                                                                              font: GoogleFonts.ibmPlexMono(
+                                                                              font: GoogleFonts.inter(
                                                                                 fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                 fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                               ),
@@ -1147,7 +1208,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                               height: 50.0,
                                                                               child: CircularProgressIndicator(
                                                                                 valueColor: AlwaysStoppedAnimation<Color>(
-                                                                                  FlutterFlowTheme.of(context).primary,
+                                                                                  FlutterFlowTheme.of(context).secondary,
                                                                                 ),
                                                                               ),
                                                                             ),
@@ -1201,7 +1262,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                               color: FlutterFlowTheme.of(context).secondaryText,
                                                                                             )
                                                                                           : null,
-                                                                                      activeColor: FlutterFlowTheme.of(context).accent1,
+                                                                                      activeColor: FlutterFlowTheme.of(context).secondary,
                                                                                       checkColor: FlutterFlowTheme.of(context).info,
                                                                                     ),
                                                                                   ),
@@ -1263,7 +1324,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                               height: 50.0,
                                                                               child: CircularProgressIndicator(
                                                                                 valueColor: AlwaysStoppedAnimation<Color>(
-                                                                                  FlutterFlowTheme.of(context).primary,
+                                                                                  FlutterFlowTheme.of(context).secondary,
                                                                                 ),
                                                                               ),
                                                                             ),
@@ -1317,7 +1378,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                               color: FlutterFlowTheme.of(context).secondaryText,
                                                                                             )
                                                                                           : null,
-                                                                                      activeColor: FlutterFlowTheme.of(context).accent1,
+                                                                                      activeColor: FlutterFlowTheme.of(context).secondary,
                                                                                       checkColor: FlutterFlowTheme.of(context).info,
                                                                                     ),
                                                                                   ),
@@ -1332,7 +1393,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                             height: 50.0,
                                                                                             child: CircularProgressIndicator(
                                                                                               valueColor: AlwaysStoppedAnimation<Color>(
-                                                                                                FlutterFlowTheme.of(context).primary,
+                                                                                                FlutterFlowTheme.of(context).secondary,
                                                                                               ),
                                                                                             ),
                                                                                           ),
@@ -1408,7 +1469,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                         options:
                                                                             FFButtonOptions(
                                                                           height:
-                                                                              30.0,
+                                                                              36.0,
                                                                           padding: EdgeInsetsDirectional.fromSTEB(
                                                                               24.0,
                                                                               0.0,
@@ -1419,23 +1480,20 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                               0.0,
                                                                               0.0,
                                                                               0.0),
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).accent4,
+                                                                          color: FlutterFlowTheme.of(context).secondary.withOpacity(0.10),
                                                                           textStyle: FlutterFlowTheme.of(context)
                                                                               .titleSmall
                                                                               .override(
-                                                                                font: GoogleFonts.ibmPlexMono(
+                                                                                font: GoogleFonts.inter(
                                                                                   fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
                                                                                   fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
                                                                                 ),
-                                                                                color: FlutterFlowTheme.of(context).primaryText,
-                                                                                fontSize: 16.0,
+                                                                                color: FlutterFlowTheme.of(context).secondary, fontSize: 14.0,
                                                                                 letterSpacing: 0.0,
                                                                                 fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
                                                                                 fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
                                                                               ),
-                                                                          elevation:
-                                                                              3.0,
+                                                                          elevation: 0.0,
                                                                           borderSide:
                                                                               BorderSide(
                                                                             color:
@@ -1444,7 +1502,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                 1.0,
                                                                           ),
                                                                           borderRadius:
-                                                                              BorderRadius.circular(8.0),
+                                                                              BorderRadius.circular(20.0),
                                                                         ),
                                                                       ),
                                                                     ),
@@ -1524,15 +1582,13 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                     autofocus: false,
                                                     obscureText: false,
                                                     decoration: InputDecoration(
-                                                      labelText:
-                                                          'Search Plants...',
+                                                      hintText: 'Search Plants', prefixIcon: Icon(Icons.search_rounded, size: 20.0, color: FlutterFlowTheme.of(context).secondary),
                                                       labelStyle:
                                                           FlutterFlowTheme.of(
                                                                   context)
                                                               .labelMedium
                                                               .override(
-                                                                font: GoogleFonts
-                                                                    .ibmPlexMono(
+                                                                font: GoogleFonts.inter(
                                                                   fontWeight: FlutterFlowTheme.of(
                                                                           context)
                                                                       .labelMedium
@@ -1558,8 +1614,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                   context)
                                                               .labelMedium
                                                               .override(
-                                                                font: GoogleFonts
-                                                                    .ibmPlexMono(
+                                                                font: GoogleFonts.inter(
                                                                   fontWeight: FlutterFlowTheme.of(
                                                                           context)
                                                                       .labelMedium
@@ -1580,25 +1635,12 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                     .labelMedium
                                                                     .fontStyle,
                                                               ),
-                                                      enabledBorder:
-                                                          OutlineInputBorder(
-                                                        borderSide: BorderSide(
-                                                          color:
-                                                              Color(0xFF00ADEA),
-                                                          width: 2.0,
-                                                        ),
+                                                      enabledBorder: OutlineInputBorder(borderSide: BorderSide.none,
                                                         borderRadius:
                                                             BorderRadius
                                                                 .circular(20.0),
                                                       ),
-                                                      focusedBorder:
-                                                          OutlineInputBorder(
-                                                        borderSide: BorderSide(
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .primary,
-                                                          width: 2.0,
-                                                        ),
+                                                      focusedBorder: OutlineInputBorder(borderSide: BorderSide.none,
                                                         borderRadius:
                                                             BorderRadius
                                                                 .circular(20.0),
@@ -1628,15 +1670,13 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                 .circular(20.0),
                                                       ),
                                                       filled: true,
-                                                      fillColor:
-                                                          Color(0xFFEDF7FF),
+                                                      fillColor: FlutterFlowTheme.of(context).secondary.withOpacity(0.08),
                                                     ),
                                                     style: FlutterFlowTheme.of(
                                                             context)
                                                         .bodyMedium
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .ibmPlexMono(
+                                                          font: GoogleFonts.inter(
                                                             fontWeight:
                                                                 FlutterFlowTheme.of(
                                                                         context)
@@ -1698,7 +1738,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                           Color>(
                                                                     FlutterFlowTheme.of(
                                                                             context)
-                                                                        .primary,
+                                                                        .secondary,
                                                                   ),
                                                                 ),
                                                               ),
@@ -1742,10 +1782,10 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                       color: FlutterFlowTheme.of(
                                                                               context)
                                                                           .secondaryBackground,
-                                                                      borderRadius:
+                                                                      boxShadow: [BoxShadow(blurRadius: 8.0, color: Color(0x1A0F1113), offset: Offset(0.0, 2.0))], borderRadius:
                                                                           BorderRadius.circular(
                                                                               24.0),
-                                                                    ),
+                                                                    ), clipBehavior: Clip.antiAlias,
                                                                     child:
                                                                         Stack(
                                                                       children: [
@@ -1768,7 +1808,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                               ),
                                                                               maxLines: 1,
                                                                               style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                    font: GoogleFonts.ibmPlexMono(
+                                                                                    font: GoogleFonts.inter(
                                                                                       fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                       fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                     ),
@@ -1799,7 +1839,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                               ),
                                                                               maxLines: 1,
                                                                               style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                    font: GoogleFonts.ibmPlexMono(
+                                                                                    font: GoogleFonts.inter(
                                                                                       fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                       fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                     ),
@@ -1840,18 +1880,18 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                               },
                                                                               text: 'View Details',
                                                                               options: FFButtonOptions(
-                                                                                width: 95.0,
+                                                                                width: 110.0,
                                                                                 height: 30.0,
                                                                                 padding: EdgeInsetsDirectional.fromSTEB(2.0, 0.0, 2.0, 0.0),
                                                                                 iconPadding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
                                                                                 color: FlutterFlowTheme.of(context).secondary,
                                                                                 textStyle: FlutterFlowTheme.of(context).titleSmall.override(
-                                                                                      font: GoogleFonts.ibmPlexMono(
+                                                                                      font: GoogleFonts.inter(
                                                                                         fontWeight: FontWeight.w500,
                                                                                         fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
                                                                                       ),
                                                                                       color: Colors.white,
-                                                                                      fontSize: 8.0,
+                                                                                      fontSize: 12.0,
                                                                                       letterSpacing: 0.0,
                                                                                       fontWeight: FontWeight.w500,
                                                                                       fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
@@ -1983,7 +2023,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                           AlwaysStoppedAnimation<
                                                                               Color>(
                                                                         FlutterFlowTheme.of(context)
-                                                                            .primary,
+                                                                            .secondary,
                                                                       ),
                                                                     ),
                                                                   ),
@@ -2047,7 +2087,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                   ),
                                                                                   maxLines: 2,
                                                                                   style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                        font: GoogleFonts.ibmPlexMono(
+                                                                                        font: GoogleFonts.inter(
                                                                                           fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                           fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                         ),
@@ -2070,7 +2110,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                   ),
                                                                                   maxLines: 1,
                                                                                   style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                        font: GoogleFonts.ibmPlexMono(
+                                                                                        font: GoogleFonts.inter(
                                                                                           fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                           fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                         ),
@@ -2146,18 +2186,18 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                   },
                                                                                   text: 'View Details',
                                                                                   options: FFButtonOptions(
-                                                                                    width: 100.0,
+                                                                                    width: 110.0,
                                                                                     height: 30.0,
                                                                                     padding: EdgeInsetsDirectional.fromSTEB(2.0, 0.0, 2.0, 0.0),
                                                                                     iconPadding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
                                                                                     color: FlutterFlowTheme.of(context).secondary,
                                                                                     textStyle: FlutterFlowTheme.of(context).titleSmall.override(
-                                                                                          font: GoogleFonts.ibmPlexMono(
+                                                                                          font: GoogleFonts.inter(
                                                                                             fontWeight: FontWeight.w500,
                                                                                             fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
                                                                                           ),
                                                                                           color: Colors.white,
-                                                                                          fontSize: 8.0,
+                                                                                          fontSize: 12.0,
                                                                                           letterSpacing: 0.0,
                                                                                           fontWeight: FontWeight.w500,
                                                                                           fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
@@ -2202,11 +2242,11 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                           Align(
                             alignment: AlignmentDirectional(0.9, 0.95),
                             child: FlutterFlowIconButton(
-                              borderColor: FlutterFlowTheme.of(context).primary,
+                              borderColor: Colors.transparent,
                               borderRadius: 50.0,
                               borderWidth: 1.0,
-                              buttonSize: 50.0,
-                              fillColor: Color(0xFF157145),
+                              buttonSize: 56.0,
+                              fillColor: FlutterFlowTheme.of(context).secondary,
                               icon: Icon(
                                 Icons.add,
                                 color: Colors.white,
@@ -2238,74 +2278,6 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                               },
                             ),
                           ),
-                          Align(
-                            alignment: AlignmentDirectional(0.0, -1.0),
-                            child: Padding(
-                              padding: EdgeInsetsDirectional.fromSTEB(
-                                  0.0, 13.0, 0.0, 0.0),
-                              child: Text(
-                                () {
-                                  if (_model.tabBarCurrentIndex1 == 0) {
-                                    return 'My Gardens';
-                                  } else if (_model.tabBarCurrentIndex1 == 1) {
-                                    return 'My Tasks';
-                                  } else {
-                                    return 'My Plants';
-                                  }
-                                }(),
-                                style: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .override(
-                                      font: GoogleFonts.ibmPlexMono(
-                                        fontWeight: FlutterFlowTheme.of(context)
-                                            .bodyMedium
-                                            .fontWeight,
-                                        fontStyle: FlutterFlowTheme.of(context)
-                                            .bodyMedium
-                                            .fontStyle,
-                                      ),
-                                      fontSize: 32.0,
-                                      letterSpacing: 0.0,
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontStyle,
-                                    ),
-                              ),
-                            ),
-                          ),
-                          Align(
-                            alignment: AlignmentDirectional(0.0, -1.0),
-                            child: Padding(
-                              padding: EdgeInsetsDirectional.fromSTEB(
-                                  0.0, 80.0, 0.0, 0.0),
-                              child: Text(
-                                dateTimeFormat("MMMEd", getCurrentTimestamp),
-                                style: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .override(
-                                      font: GoogleFonts.ibmPlexMono(
-                                        fontWeight: FlutterFlowTheme.of(context)
-                                            .bodyMedium
-                                            .fontWeight,
-                                        fontStyle: FlutterFlowTheme.of(context)
-                                            .bodyMedium
-                                            .fontStyle,
-                                      ),
-                                      fontSize: 22.0,
-                                      letterSpacing: 0.0,
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontStyle,
-                                    ),
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                     );
@@ -2329,7 +2301,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                       labelStyle: FlutterFlowTheme.of(context)
                                           .titleMedium
                                           .override(
-                                            font: GoogleFonts.ibmPlexMono(
+                                            font: GoogleFonts.inter(
                                               fontWeight:
                                                   FlutterFlowTheme.of(context)
                                                       .titleMedium
@@ -2435,15 +2407,13 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                     autofocus: false,
                                                     obscureText: false,
                                                     decoration: InputDecoration(
-                                                      labelText:
-                                                          'Search Gardens...',
+                                                      hintText: 'Search Gardens', prefixIcon: Icon(Icons.search_rounded, size: 20.0, color: FlutterFlowTheme.of(context).secondary),
                                                       labelStyle:
                                                           FlutterFlowTheme.of(
                                                                   context)
                                                               .labelMedium
                                                               .override(
-                                                                font: GoogleFonts
-                                                                    .ibmPlexMono(
+                                                                font: GoogleFonts.inter(
                                                                   fontWeight: FlutterFlowTheme.of(
                                                                           context)
                                                                       .labelMedium
@@ -2469,8 +2439,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                   context)
                                                               .labelMedium
                                                               .override(
-                                                                font: GoogleFonts
-                                                                    .ibmPlexMono(
+                                                                font: GoogleFonts.inter(
                                                                   fontWeight: FlutterFlowTheme.of(
                                                                           context)
                                                                       .labelMedium
@@ -2491,26 +2460,12 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                     .labelMedium
                                                                     .fontStyle,
                                                               ),
-                                                      enabledBorder:
-                                                          OutlineInputBorder(
-                                                        borderSide: BorderSide(
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .secondary,
-                                                          width: 2.0,
-                                                        ),
+                                                      enabledBorder: OutlineInputBorder(borderSide: BorderSide.none,
                                                         borderRadius:
                                                             BorderRadius
                                                                 .circular(20.0),
                                                       ),
-                                                      focusedBorder:
-                                                          OutlineInputBorder(
-                                                        borderSide: BorderSide(
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .primary,
-                                                          width: 2.0,
-                                                        ),
+                                                      focusedBorder: OutlineInputBorder(borderSide: BorderSide.none,
                                                         borderRadius:
                                                             BorderRadius
                                                                 .circular(20.0),
@@ -2540,15 +2495,13 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                 .circular(20.0),
                                                       ),
                                                       filled: true,
-                                                      fillColor:
-                                                          Color(0xFFEDF7FF),
+                                                      fillColor: FlutterFlowTheme.of(context).secondary.withOpacity(0.08),
                                                     ),
                                                     style: FlutterFlowTheme.of(
                                                             context)
                                                         .bodyMedium
                                                         .override(
-                                                          font: GoogleFonts
-                                                              .ibmPlexMono(
+                                                          font: GoogleFonts.inter(
                                                             fontWeight:
                                                                 FlutterFlowTheme.of(
                                                                         context)
@@ -2646,7 +2599,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                         style: FlutterFlowTheme.of(context)
                                                                             .bodyMedium
                                                                             .override(
-                                                                              font: GoogleFonts.ibmPlexMono(
+                                                                              font: GoogleFonts.inter(
                                                                                 fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                 fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                               ),
@@ -2684,7 +2637,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                         style: FlutterFlowTheme.of(context)
                                                                             .bodyMedium
                                                                             .override(
-                                                                              font: GoogleFonts.ibmPlexMono(
+                                                                              font: GoogleFonts.inter(
                                                                                 fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                 fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                               ),
@@ -2783,12 +2736,12 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                           textStyle: FlutterFlowTheme.of(context)
                                                                               .titleSmall
                                                                               .override(
-                                                                                font: GoogleFonts.ibmPlexMono(
+                                                                                font: GoogleFonts.inter(
                                                                                   fontWeight: FontWeight.w500,
                                                                                   fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
                                                                                 ),
                                                                                 color: Colors.white,
-                                                                                fontSize: 8.0,
+                                                                                fontSize: 12.0,
                                                                                 letterSpacing: 0.0,
                                                                                 fontWeight: FontWeight.w500,
                                                                                 fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
@@ -2879,7 +2832,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                         Color>(
                                                                   FlutterFlowTheme.of(
                                                                           context)
-                                                                      .primary,
+                                                                      .secondary,
                                                                 ),
                                                               ),
                                                             ),
@@ -2945,7 +2898,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                           style: FlutterFlowTheme.of(context)
                                                                               .bodyMedium
                                                                               .override(
-                                                                                font: GoogleFonts.ibmPlexMono(
+                                                                                font: GoogleFonts.inter(
                                                                                   fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                   fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                 ),
@@ -2979,7 +2932,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                           style: FlutterFlowTheme.of(context)
                                                                               .bodyMedium
                                                                               .override(
-                                                                                font: GoogleFonts.ibmPlexMono(
+                                                                                font: GoogleFonts.inter(
                                                                                   fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                   fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                 ),
@@ -3023,7 +2976,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                 height: 50.0,
                                                                                 child: CircularProgressIndicator(
                                                                                   valueColor: AlwaysStoppedAnimation<Color>(
-                                                                                    FlutterFlowTheme.of(context).primary,
+                                                                                    FlutterFlowTheme.of(context).secondary,
                                                                                   ),
                                                                                 ),
                                                                               ),
@@ -3075,7 +3028,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                                 color: FlutterFlowTheme.of(context).secondaryText,
                                                                                               )
                                                                                             : null,
-                                                                                        activeColor: FlutterFlowTheme.of(context).accent1,
+                                                                                        activeColor: FlutterFlowTheme.of(context).secondary,
                                                                                         checkColor: FlutterFlowTheme.of(context).info,
                                                                                       ),
                                                                                     ),
@@ -3135,7 +3088,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                 height: 50.0,
                                                                                 child: CircularProgressIndicator(
                                                                                   valueColor: AlwaysStoppedAnimation<Color>(
-                                                                                    FlutterFlowTheme.of(context).primary,
+                                                                                    FlutterFlowTheme.of(context).secondary,
                                                                                   ),
                                                                                 ),
                                                                               ),
@@ -3187,7 +3140,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                                 color: FlutterFlowTheme.of(context).secondaryText,
                                                                                               )
                                                                                             : null,
-                                                                                        activeColor: FlutterFlowTheme.of(context).accent1,
+                                                                                        activeColor: FlutterFlowTheme.of(context).secondary,
                                                                                         checkColor: FlutterFlowTheme.of(context).info,
                                                                                       ),
                                                                                     ),
@@ -3202,7 +3155,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                               height: 50.0,
                                                                                               child: CircularProgressIndicator(
                                                                                                 valueColor: AlwaysStoppedAnimation<Color>(
-                                                                                                  FlutterFlowTheme.of(context).primary,
+                                                                                                  FlutterFlowTheme.of(context).secondary,
                                                                                                 ),
                                                                                               ),
                                                                                             ),
@@ -3276,7 +3229,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                           options:
                                                                               FFButtonOptions(
                                                                             height:
-                                                                                30.0,
+                                                                                36.0,
                                                                             padding: EdgeInsetsDirectional.fromSTEB(
                                                                                 24.0,
                                                                                 0.0,
@@ -3287,28 +3240,25 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                 0.0,
                                                                                 0.0,
                                                                                 0.0),
-                                                                            color:
-                                                                                FlutterFlowTheme.of(context).accent4,
+                                                                            color: FlutterFlowTheme.of(context).secondary.withOpacity(0.10),
                                                                             textStyle: FlutterFlowTheme.of(context).titleSmall.override(
-                                                                                  font: GoogleFonts.ibmPlexMono(
+                                                                                  font: GoogleFonts.inter(
                                                                                     fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
                                                                                     fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
                                                                                   ),
-                                                                                  color: FlutterFlowTheme.of(context).primaryText,
-                                                                                  fontSize: 16.0,
+                                                                                  color: FlutterFlowTheme.of(context).secondary, fontSize: 14.0,
                                                                                   letterSpacing: 0.0,
                                                                                   fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
                                                                                   fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
                                                                                 ),
-                                                                            elevation:
-                                                                                3.0,
+                                                                            elevation: 0.0,
                                                                             borderSide:
                                                                                 BorderSide(
                                                                               color: Colors.transparent,
                                                                               width: 1.0,
                                                                             ),
                                                                             borderRadius:
-                                                                                BorderRadius.circular(8.0),
+                                                                                BorderRadius.circular(20.0),
                                                                           ),
                                                                         ),
                                                                       ),
@@ -3392,15 +3342,13 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                       obscureText: false,
                                                       decoration:
                                                           InputDecoration(
-                                                        labelText:
-                                                            'Search Plants...',
+                                                        hintText: 'Search Plants', prefixIcon: Icon(Icons.search_rounded, size: 20.0, color: FlutterFlowTheme.of(context).secondary),
                                                         labelStyle:
                                                             FlutterFlowTheme.of(
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font: GoogleFonts
-                                                                      .ibmPlexMono(
+                                                                  font: GoogleFonts.inter(
                                                                     fontWeight: FlutterFlowTheme.of(
                                                                             context)
                                                                         .labelMedium
@@ -3426,8 +3374,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                     context)
                                                                 .labelMedium
                                                                 .override(
-                                                                  font: GoogleFonts
-                                                                      .ibmPlexMono(
+                                                                  font: GoogleFonts.inter(
                                                                     fontWeight: FlutterFlowTheme.of(
                                                                             context)
                                                                         .labelMedium
@@ -3448,28 +3395,13 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                       .labelMedium
                                                                       .fontStyle,
                                                                 ),
-                                                        enabledBorder:
-                                                            OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                            color: Color(
-                                                                0xFF00ADEA),
-                                                            width: 2.0,
-                                                          ),
+                                                        enabledBorder: OutlineInputBorder(borderSide: BorderSide.none,
                                                           borderRadius:
                                                               BorderRadius
                                                                   .circular(
                                                                       20.0),
                                                         ),
-                                                        focusedBorder:
-                                                            OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .primary,
-                                                            width: 2.0,
-                                                          ),
+                                                        focusedBorder: OutlineInputBorder(borderSide: BorderSide.none,
                                                           borderRadius:
                                                               BorderRadius
                                                                   .circular(
@@ -3504,16 +3436,14 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                       20.0),
                                                         ),
                                                         filled: true,
-                                                        fillColor:
-                                                            Color(0xFFEDF7FF),
+                                                        fillColor: FlutterFlowTheme.of(context).secondary.withOpacity(0.08),
                                                       ),
                                                       style:
                                                           FlutterFlowTheme.of(
                                                                   context)
                                                               .bodyMedium
                                                               .override(
-                                                                font: GoogleFonts
-                                                                    .ibmPlexMono(
+                                                                font: GoogleFonts.inter(
                                                                   fontWeight: FlutterFlowTheme.of(
                                                                           context)
                                                                       .bodyMedium
@@ -3573,7 +3503,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                             Color>(
                                                                       FlutterFlowTheme.of(
                                                                               context)
-                                                                          .primary,
+                                                                          .secondary,
                                                                     ),
                                                                   ),
                                                                 ),
@@ -3617,9 +3547,9 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                           BoxDecoration(
                                                                         color: FlutterFlowTheme.of(context)
                                                                             .secondaryBackground,
-                                                                        borderRadius:
+                                                                        boxShadow: [BoxShadow(blurRadius: 8.0, color: Color(0x1A0F1113), offset: Offset(0.0, 2.0))], borderRadius:
                                                                             BorderRadius.circular(24.0),
-                                                                      ),
+                                                                      ), clipBehavior: Clip.antiAlias,
                                                                       child:
                                                                           Stack(
                                                                         children: [
@@ -3636,7 +3566,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                 ),
                                                                                 maxLines: 1,
                                                                                 style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                      font: GoogleFonts.ibmPlexMono(
+                                                                                      font: GoogleFonts.inter(
                                                                                         fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                         fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                       ),
@@ -3661,7 +3591,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                 ),
                                                                                 maxLines: 1,
                                                                                 style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                      font: GoogleFonts.ibmPlexMono(
+                                                                                      font: GoogleFonts.inter(
                                                                                         fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                         fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                       ),
@@ -3696,18 +3626,18 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                 },
                                                                                 text: 'View Details',
                                                                                 options: FFButtonOptions(
-                                                                                  width: 95.0,
+                                                                                  width: 110.0,
                                                                                   height: 30.0,
                                                                                   padding: EdgeInsetsDirectional.fromSTEB(2.0, 0.0, 2.0, 0.0),
                                                                                   iconPadding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
                                                                                   color: FlutterFlowTheme.of(context).secondary,
                                                                                   textStyle: FlutterFlowTheme.of(context).titleSmall.override(
-                                                                                        font: GoogleFonts.ibmPlexMono(
+                                                                                        font: GoogleFonts.inter(
                                                                                           fontWeight: FontWeight.w500,
                                                                                           fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
                                                                                         ),
                                                                                         color: Colors.white,
-                                                                                        fontSize: 8.0,
+                                                                                        fontSize: 12.0,
                                                                                         letterSpacing: 0.0,
                                                                                         fontWeight: FontWeight.w500,
                                                                                         fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
@@ -3830,7 +3760,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                         valueColor:
                                                                             AlwaysStoppedAnimation<Color>(
                                                                           FlutterFlowTheme.of(context)
-                                                                              .primary,
+                                                                              .secondary,
                                                                         ),
                                                                       ),
                                                                     ),
@@ -3894,7 +3824,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                     ),
                                                                                     maxLines: 2,
                                                                                     style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                          font: GoogleFonts.ibmPlexMono(
+                                                                                          font: GoogleFonts.inter(
                                                                                             fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                             fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                           ),
@@ -3917,7 +3847,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                     ),
                                                                                     maxLines: 1,
                                                                                     style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                          font: GoogleFonts.ibmPlexMono(
+                                                                                          font: GoogleFonts.inter(
                                                                                             fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                             fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                           ),
@@ -3993,18 +3923,18 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                                                                     },
                                                                                     text: 'View Details',
                                                                                     options: FFButtonOptions(
-                                                                                      width: 100.0,
+                                                                                      width: 110.0,
                                                                                       height: 30.0,
                                                                                       padding: EdgeInsetsDirectional.fromSTEB(2.0, 0.0, 2.0, 0.0),
                                                                                       iconPadding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
                                                                                       color: FlutterFlowTheme.of(context).secondary,
                                                                                       textStyle: FlutterFlowTheme.of(context).titleSmall.override(
-                                                                                            font: GoogleFonts.ibmPlexMono(
+                                                                                            font: GoogleFonts.inter(
                                                                                               fontWeight: FontWeight.w500,
                                                                                               fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
                                                                                             ),
                                                                                             color: Colors.white,
-                                                                                            fontSize: 8.0,
+                                                                                            fontSize: 12.0,
                                                                                             letterSpacing: 0.0,
                                                                                             fontWeight: FontWeight.w500,
                                                                                             fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
@@ -4050,12 +3980,11 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                             Align(
                               alignment: AlignmentDirectional(0.9, 0.95),
                               child: FlutterFlowIconButton(
-                                borderColor:
-                                    FlutterFlowTheme.of(context).primary,
+                                borderColor: Colors.transparent,
                                 borderRadius: 50.0,
                                 borderWidth: 1.0,
-                                buttonSize: 50.0,
-                                fillColor: Color(0xFF157145),
+                                buttonSize: 56.0,
+                                fillColor: FlutterFlowTheme.of(context).secondary,
                                 icon: Icon(
                                   Icons.add,
                                   color: Colors.white,
@@ -4098,7 +4027,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                   style: FlutterFlowTheme.of(context)
                                       .bodyMedium
                                       .override(
-                                        font: GoogleFonts.ibmPlexMono(
+                                        font: GoogleFonts.inter(
                                           fontWeight:
                                               FlutterFlowTheme.of(context)
                                                   .bodyMedium
@@ -4130,7 +4059,7 @@ class _TabsWidgetState extends State<TabsWidget> with TickerProviderStateMixin {
                                   style: FlutterFlowTheme.of(context)
                                       .bodyMedium
                                       .override(
-                                        font: GoogleFonts.ibmPlexMono(
+                                        font: GoogleFonts.inter(
                                           fontWeight:
                                               FlutterFlowTheme.of(context)
                                                   .bodyMedium

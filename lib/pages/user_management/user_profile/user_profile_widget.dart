@@ -15,6 +15,7 @@ export 'user_profile_model.dart';
 import 'profile_header.dart';
 import 'active_listings_section.dart';
 import 'visible_gardens_section.dart';
+import '/utils/trader_levels.dart';
 
 class UserProfileWidget extends StatefulWidget {
   const UserProfileWidget({super.key});
@@ -170,8 +171,10 @@ class _UserProfileWidgetState extends State<UserProfileWidget>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         ProfileHeader(
-                            currentUserPhoto: currentUserPhoto,
-                            currentUserDisplayName: currentUserDisplayName),
+                          currentUserPhoto: currentUserPhoto,
+                          currentUserDisplayName: currentUserDisplayName,
+                          badge: TraderLevelBadge(completedTrades: 4),
+                        ),
                         ActiveListingsSection(model: _model),
                         VisibleGardensSection(),
                       ],

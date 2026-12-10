@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'register_page_model.dart';
 export 'register_page_model.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 class RegisterPageWidget extends StatefulWidget {
   const RegisterPageWidget({super.key});
@@ -805,15 +806,12 @@ class _RegisterPageWidgetState extends State<RegisterPageWidget> {
                             mainAxisSize: MainAxisSize.max,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8.0),
-                                child: Image.network(
-                                  'https://pngfre.com/wp-content/uploads/apple-logo-6-1024x1024.png',
-                                  width: 25.0,
-                                  height: 25.0,
-                                  fit: BoxFit.contain,
-                                ),
+                              FaIcon(
+                                FontAwesomeIcons.apple,
+                                size: 25.0,
+                                color: Colors.black,
                               ),
+                              SizedBox(width: 10.0),
                               Text(
                                 'Continue with Apple',
                                 style: FlutterFlowTheme.of(context)

@@ -11,6 +11,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'log_in_page_model.dart';
 export 'log_in_page_model.dart';
 
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+
 class LogInPageWidget extends StatefulWidget {
   const LogInPageWidget({super.key});
 
@@ -582,15 +584,12 @@ class _LogInPageWidgetState extends State<LogInPageWidget> {
                             mainAxisSize: MainAxisSize.max,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8.0),
-                                child: Image.network(
-                                  'https://pngfre.com/wp-content/uploads/apple-logo-6-1024x1024.png',
-                                  width: 25.0,
-                                  height: 25.0,
-                                  fit: BoxFit.contain,
-                                ),
+                              FaIcon(
+                                FontAwesomeIcons.apple,
+                                size: 25.0,
+                                color: Colors.black,
                               ),
+                              SizedBox(width: 10.0),
                               Text(
                                 'Continue with Apple',
                                 style: FlutterFlowTheme.of(context)

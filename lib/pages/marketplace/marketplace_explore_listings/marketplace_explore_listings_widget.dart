@@ -8,8 +8,6 @@ import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
-import '/pages/marketplace/marketplace_assets/empty_list_message/empty_list_message_widget.dart';
-import '/pages/marketplace/marketplace_assets/filter_overlay/filter_overlay_widget.dart';
 import '/pages/marketplace/marketplace_assets/listing/listing_widget.dart';
 import '/pages/marketplace/marketplace_assets/listing_large/listing_large_widget.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
@@ -178,6 +176,661 @@ class _MarketplaceExploreListingsWidgetState
     super.dispose();
   }
 
+  Future<void> _onSellPressed() async {
+    var _shouldSetState =
+        false;
+    if (valueOrDefault(
+                currentUserDocument
+                    ?.stripeAccountID,
+                '') ==
+            '') {
+      await currentUserReference!
+          .update(
+              createUsersRecordData(
+        stripeAccountID: '',
+      ));
+    }
+    if (valueOrDefault<
+                bool>(
+            currentUserDocument
+                ?.stripeChargesEnabled,
+            false) &&
+        (valueOrDefault(
+                    currentUserDocument
+                        ?.stripeAccountID,
+                    '') !=
+                '')) {
+    } else if (valueOrDefault(
+                currentUserDocument
+                    ?.stripeAccountID,
+                '') !=
+            '') {
+      var confirmDialogResponse =
+          await showDialog<
+                  bool>(
+                context:
+                    context,
+                builder:
+                    (alertDialogContext) {
+                  return AlertDialog(
+                    title: Text(
+                        'Set up Your Stripe Account'),
+                    content:
+                        Text('Please finish setting up your Stripe account to sell'),
+                    actions: [
+                      TextButton(
+                        onPressed: () =>
+                            Navigator.pop(alertDialogContext, false),
+                        child:
+                            Text('Cancel'),
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            Navigator.pop(alertDialogContext, true),
+                        child:
+                            Text('Proceed'),
+                      ),
+                    ],
+                  );
+                },
+              ) ??
+              false;
+      if (!confirmDialogResponse) {
+        if (_shouldSetState)
+          safeSetState(
+              () {});
+        return;
+      }
+      _model.stripeRetrieveAccountInfo =
+          await StripeGroup
+              .retrieveAccountInfoCall
+              .call(
+        accountID: valueOrDefault(
+            currentUserDocument
+                ?.stripeAccountID,
+            ''),
+      );
+
+      _shouldSetState =
+          true;
+      if (!(_model
+              .stripeRetrieveAccountInfo
+              ?.succeeded ??
+          true)) {
+        if (_shouldSetState)
+          safeSetState(
+              () {});
+        return;
+      }
+      if (StripeGroup
+          .retrieveAccountInfoCall
+          .chargesEnabled(
+        (_model.stripeRetrieveAccountInfo
+                ?.jsonBody ??
+            ''),
+      )!) {
+        await currentUserReference!
+            .update(
+                createUsersRecordData(
+          stripeChargesEnabled:
+              true,
+        ));
+      } else {
+        _model.stripeCreateAccountLink2 =
+            await StripeGroup
+                .createAccountLinkCall
+                .call(
+          account: valueOrDefault(
+              currentUserDocument
+                  ?.stripeAccountID,
+              ''),
+          type:
+              'account_onboarding',
+          refreshUrl: _model
+              .linkToApp,
+          returnUrl: _model
+              .linkToApp,
+        );
+
+        _shouldSetState =
+            true;
+        if ((_model
+                .stripeCreateAccountLink2
+                ?.succeeded ??
+            true)) {
+          await launchURL(
+              StripeGroup
+                  .createAccountLinkCall
+                  .url(
+            (_model.stripeCreateAccountLink2
+                    ?.jsonBody ??
+                ''),
+          )!);
+        } else {
+          if (_shouldSetState)
+            safeSetState(
+                () {});
+          return;
+        }
+
+        _model.stripeRetrieveAccountInfo2 =
+            await StripeGroup
+                .retrieveAccountInfoCall
+                .call(
+          accountID: valueOrDefault(
+              currentUserDocument
+                  ?.stripeAccountID,
+              ''),
+        );
+
+        _shouldSetState =
+            true;
+        if ((_model
+                .stripeRetrieveAccountInfo2
+                ?.succeeded ??
+            true)) {
+          if (StripeGroup
+              .retrieveAccountInfoCall
+              .chargesEnabled(
+            (_model.stripeRetrieveAccountInfo2
+                    ?.jsonBody ??
+                ''),
+          )!) {
+            await currentUserReference!
+                .update(
+                    createUsersRecordData(
+              stripeChargesEnabled:
+                  true,
+            ));
+          } else {
+            if (_shouldSetState)
+              safeSetState(
+                  () {});
+            return;
+          }
+        } else {
+          if (_shouldSetState)
+            safeSetState(
+                () {});
+          return;
+        }
+      }
+    } else {
+      var confirmDialogResponse =
+          await showDialog<
+                  bool>(
+                context:
+                    context,
+                builder:
+                    (alertDialogContext) {
+                  return AlertDialog(
+                    title: Text(
+                        'Set up Your Stripe Account'),
+                    content:
+                        Text('Please set up a Stripe account to sell your produce'),
+                    actions: [
+                      TextButton(
+                        onPressed: () =>
+                            Navigator.pop(alertDialogContext, false),
+                        child:
+                            Text('Cancel'),
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            Navigator.pop(alertDialogContext, true),
+                        child:
+                            Text('Proceed'),
+                      ),
+                    ],
+                  );
+                },
+              ) ??
+              false;
+      if (!confirmDialogResponse) {
+        if (_shouldSetState)
+          safeSetState(
+              () {});
+        return;
+      }
+      _model.createStripeAccount =
+          await StripeGroup
+              .accountsCall
+              .call(
+        businessType:
+            'individual',
+        type: 'standard',
+        country: 'us',
+        email:
+            currentUserEmail,
+      );
+
+      _shouldSetState =
+          true;
+      if ((_model
+              .createStripeAccount
+              ?.succeeded ??
+          true)) {
+        await currentUserReference!
+            .update(
+                createUsersRecordData(
+          stripeAccountID:
+              StripeGroup
+                  .accountsCall
+                  .id(
+            (_model.createStripeAccount
+                    ?.jsonBody ??
+                ''),
+          ),
+        ));
+        _model.stripeCreateAccountLink =
+            await StripeGroup
+                .createAccountLinkCall
+                .call(
+          account: StripeGroup
+              .accountsCall
+              .id(
+            (_model.createStripeAccount
+                    ?.jsonBody ??
+                ''),
+          ),
+          type:
+              'account_onboarding',
+          refreshUrl: _model
+              .linkToApp,
+          returnUrl: _model
+              .linkToApp,
+        );
+
+        _shouldSetState =
+            true;
+        if ((_model
+                .stripeCreateAccountLink
+                ?.succeeded ??
+            true)) {
+          await currentUserReference!
+              .update(
+                  createUsersRecordData(
+            stripeAccountSetup:
+                StripeGroup
+                    .createAccountLinkCall
+                    .url(
+              (_model.stripeCreateAccountLink
+                      ?.jsonBody ??
+                  ''),
+            ),
+          ));
+          await launchURL(
+              StripeGroup
+                  .createAccountLinkCall
+                  .url(
+            (_model.stripeCreateAccountLink
+                    ?.jsonBody ??
+                ''),
+          )!);
+        } else {
+          if (_shouldSetState)
+            safeSetState(
+                () {});
+          return;
+        }
+      } else {
+        if (_shouldSetState)
+          safeSetState(
+              () {});
+        return;
+      }
+
+      _model.stripeRetrieveAccountInfo3 =
+          await StripeGroup
+              .retrieveAccountInfoCall
+              .call(
+        accountID: valueOrDefault(
+            currentUserDocument
+                ?.stripeAccountID,
+            ''),
+      );
+
+      _shouldSetState =
+          true;
+      if ((_model
+              .stripeRetrieveAccountInfo3
+              ?.succeeded ??
+          true)) {
+        if (StripeGroup
+            .retrieveAccountInfoCall
+            .chargesEnabled(
+          (_model.stripeRetrieveAccountInfo3
+                  ?.jsonBody ??
+              ''),
+        )!) {
+          await currentUserReference!
+              .update(
+                  createUsersRecordData(
+            stripeChargesEnabled:
+                true,
+          ));
+        } else {
+          if (_shouldSetState)
+            safeSetState(
+                () {});
+          return;
+        }
+      } else {
+        if (_shouldSetState)
+          safeSetState(
+              () {});
+        return;
+      }
+    }
+
+    if (_model
+            .tabBarCurrentIndex1 ==
+        0) {
+      safeSetState(() {
+        _model
+            .tabBarController1!
+            .animateTo(
+          1,
+          duration: Duration(
+              milliseconds:
+                  300),
+          curve:
+              Curves.ease,
+        );
+      });
+
+      context.pushNamed(
+          PostListingWidget
+              .routeName);
+    } else {
+      context.pushNamed(
+          PostListingWidget
+              .routeName);
+    }
+
+    if (_shouldSetState)
+      safeSetState(() {});
+  }
+
+  // ---------------------------------------------------------------------------
+  // Restyled header (matches Home / Profile: Inter, no outlines, soft blue)
+  // ---------------------------------------------------------------------------
+
+  void _toggleLayout() {
+    _model.formatSplit = !_model.formatSplit;
+    safeSetState(() {});
+  }
+
+  Future<void> _onLocationTap() async {
+    if (currentUserDocument?.location == null) {
+      final ok = await showDialog<bool>(
+            context: context,
+            builder: (alertDialogContext) => AlertDialog(
+              title: Text('Location Services'),
+              content: Text(
+                  'In order to search nearby, this app requires access to your current location.'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(alertDialogContext, false),
+                  child: Text('Not Now'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(alertDialogContext, true),
+                  child: Text('Confirm'),
+                ),
+              ],
+            ),
+          ) ??
+          false;
+      if (!ok) return;
+    }
+    context.pushNamed(LocationServicesWidget.routeName);
+  }
+
+  Widget _headerIcon(IconData icon, String tooltip, VoidCallback onTap) {
+    return IconButton(
+      onPressed: onTap,
+      tooltip: tooltip,
+      icon: Icon(icon, size: 24.0,
+          color: FlutterFlowTheme.of(context).primaryText),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final blue = theme.secondary;
+    final onMine = _model.tabBarCurrentIndex1 == 1;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16.0, 12.0, 8.0, 8.0),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Row 1: title + actions
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'OurMarket',
+                  style: GoogleFonts.inter(
+                    fontSize: 24.0,
+                    fontWeight: FontWeight.w700,
+                    color: theme.primaryText,
+                  ),
+                ),
+              ),
+              if (!onMine)
+                _headerIcon(Icons.search_rounded, 'Search', () {
+                  context.pushNamed(SearchListingsWidget.routeName);
+                }),
+              if (!onMine)
+                _headerIcon(Icons.shopping_basket_outlined, 'Basket', () {
+                  context.pushNamed(BasketPageWidget.routeName);
+                }),
+              if (onMine &&
+                  valueOrDefault<bool>(
+                      currentUserDocument?.stripeChargesEnabled, false))
+                AuthUserStreamWidget(
+                  builder: (context) =>
+                      _headerIcon(Icons.receipt_long_outlined, 'Orders', () {
+                    context.pushNamed(SellerOrdersPageWidget.routeName);
+                  }),
+                ),
+              const SizedBox(width: 4.0),
+              TextButton.icon(
+                onPressed: _onSellPressed,
+                icon: const Icon(Icons.add, size: 18.0),
+                label: Text(
+                  'Sell',
+                  style: GoogleFonts.inter(
+                      fontSize: 14.0, fontWeight: FontWeight.w600),
+                ),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  backgroundColor: blue,
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14.0, vertical: 10.0),
+                  shape: const StadiumBorder(),
+                ),
+              ),
+              const SizedBox(width: 8.0),
+            ],
+          ),
+          const SizedBox(height: 12.0),
+
+          // Row 2: location chip (Community) or search box (My Listings),
+          // plus the grid/list toggle
+          Padding(
+            padding: const EdgeInsets.only(right: 8.0),
+            child: Row(
+              children: [
+                if (onMine)
+                  Expanded(
+                    child: TextFormField(
+                      controller: _model.textController,
+                      focusNode: _model.textFieldFocusNode,
+                      onChanged: (_) => safeSetState(() {}),
+                      cursorColor: blue,
+                      style: GoogleFonts.inter(
+                          fontSize: 14.0, color: theme.primaryText),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: 'Search your listings',
+                        hintStyle: GoogleFonts.inter(
+                            fontSize: 14.0, color: theme.secondaryText),
+                        filled: true,
+                        fillColor: blue.withOpacity(0.08),
+                        prefixIcon: Icon(Icons.search_rounded,
+                            color: blue, size: 20.0),
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 10.0),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20.0),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20.0),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20.0),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Flexible(
+                    child: InkWell(
+                      onTap: _onLocationTap,
+                      borderRadius: BorderRadius.circular(20.0),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12.0, vertical: 8.0),
+                        decoration: BoxDecoration(
+                          color: blue.withOpacity(0.10),
+                          borderRadius: BorderRadius.circular(20.0),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              currentUserDocument?.location == null
+                                  ? Icons.location_off_outlined
+                                  : Icons.location_on_outlined,
+                              size: 18.0,
+                              color: blue,
+                            ),
+                            const SizedBox(width: 6.0),
+                            Flexible(
+                              child: AuthUserStreamWidget(
+                                builder: (context) {
+                                  final city = valueOrDefault(
+                                      currentUserDocument?.city, '');
+                                  final label =
+                                      currentUserDocument?.location == null ||
+                                              city == '' ||
+                                              city == 'N/A'
+                                          ? 'Set your location'
+                                          : city;
+                                  return Text(
+                                    label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 14.0,
+                                      fontWeight: FontWeight.w600,
+                                      color: blue,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                if (!onMine) const Spacer(),
+                const SizedBox(width: 8.0),
+                _headerIcon(
+                  _model.formatSplit
+                      ? Icons.view_agenda_outlined
+                      : Icons.grid_view_rounded,
+                  _model.formatSplit ? 'List view' : 'Grid view',
+                  _toggleLayout,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12.0),
+
+          // Row 3: Community | My Listings toggle
+          Padding(
+            padding: const EdgeInsets.only(right: 8.0),
+            child: _buildTabs(context),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTabs(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final blue = theme.secondary;
+
+    Widget segment(String label, int index) {
+      final selected = _model.tabBarCurrentIndex1 == index;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => _model.tabBarController1!.animateTo(index),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(vertical: 10.0),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color:
+                  selected ? theme.secondaryBackground : Colors.transparent,
+              borderRadius: BorderRadius.circular(10.0),
+              boxShadow: selected
+                  ? const [
+                      BoxShadow(
+                        blurRadius: 4.0,
+                        color: Color(0x14000000),
+                        offset: Offset(0.0, 1.0),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 14.0,
+                fontWeight: FontWeight.w600,
+                color: selected ? theme.primaryText : theme.secondaryText,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4.0),
+      decoration: BoxDecoration(
+        color: blue.withOpacity(0.10),
+        borderRadius: BorderRadius.circular(14.0),
+      ),
+      child: Row(
+        children: [
+          segment('Community', 0),
+          segment('My Listings', 1),
+        ],
+      ),
+    );
+  }
+
+
   @override
   Widget build(BuildContext context) {
     return Builder(
@@ -199,1422 +852,10 @@ class _MarketplaceExploreListingsWidgetState
                     return Column(
                       mainAxisSize: MainAxisSize.max,
                       children: [
-                        Material(
-                          color: Colors.transparent,
-                          elevation: 0.0,
-                          child: Container(
-                            width: MediaQuery.sizeOf(context).width * 1.0,
-                            height: 134.0,
-                            decoration: BoxDecoration(
-                              color: FlutterFlowTheme.of(context)
-                                  .secondaryBackground,
-                            ),
-                            child: Padding(
-                              padding: EdgeInsetsDirectional.fromSTEB(
-                                  0.0, 1.0, 0.0, 0.0),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.max,
-                                children: [
-                                  Align(
-                                    alignment: AlignmentDirectional(0.0, -1.0),
-                                    child: Container(
-                                      decoration: BoxDecoration(),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.max,
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceEvenly,
-                                        children: [
-                                          Align(
-                                            alignment:
-                                                AlignmentDirectional(-1.0, 0.0),
-                                            child: Builder(
-                                              builder: (context) {
-                                                if (_model
-                                                        .tabBarCurrentIndex1 ==
-                                                    0) {
-                                                  return Padding(
-                                                    padding:
-                                                        EdgeInsetsDirectional
-                                                            .fromSTEB(0.0, 0.0,
-                                                                25.0, 15.0),
-                                                    child:
-                                                        FlutterFlowIconButton(
-                                                      borderColor:
-                                                          Colors.transparent,
-                                                      borderRadius: 20.0,
-                                                      borderWidth: 2.0,
-                                                      buttonSize: 50.0,
-                                                      icon: Icon(
-                                                        Icons.search,
-                                                        color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .accent2,
-                                                        size: 40.0,
-                                                      ),
-                                                      onPressed: () async {
-                                                        context.pushNamed(
-                                                            SearchListingsWidget
-                                                                .routeName);
-                                                      },
-                                                    ),
-                                                  );
-                                                } else {
-                                                  return Align(
-                                                    alignment:
-                                                        AlignmentDirectional(
-                                                            1.0, -1.0),
-                                                    child: Padding(
-                                                      padding:
-                                                          EdgeInsetsDirectional
-                                                              .fromSTEB(
-                                                                  0.0,
-                                                                  0.0,
-                                                                  0.0,
-                                                                  15.0),
-                                                      child: Container(
-                                                        decoration:
-                                                            BoxDecoration(
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .secondaryBackground,
-                                                        ),
-                                                        child: Icon(
-                                                          Icons.arrow_back,
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .secondaryBackground,
-                                                          size: 24.0,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  );
-                                                }
-                                              },
-                                            ),
-                                          ),
-                                          Align(
-                                            alignment:
-                                                AlignmentDirectional(0.0, 0.0),
-                                            child: Padding(
-                                              padding: EdgeInsetsDirectional
-                                                  .fromSTEB(0.0, 0.0, 5.0, 0.0),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.max,
-                                                children: [
-                                                  Padding(
-                                                    padding:
-                                                        EdgeInsetsDirectional
-                                                            .fromSTEB(0.0, 40.0,
-                                                                0.0, 0.0),
-                                                    child: Text(
-                                                      'OurMarket',
-                                                      style:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .bodyMedium
-                                                              .override(
-                                                                font: GoogleFonts
-                                                                    .ibmPlexMono(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                                color: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .primaryText,
-                                                                fontSize: 32.0,
-                                                                letterSpacing:
-                                                                    0.0,
-                                                                fontWeight: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                                fontStyle: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                              ),
-                                                    ),
-                                                  ),
-                                                  Padding(
-                                                    padding:
-                                                        EdgeInsetsDirectional
-                                                            .fromSTEB(10.0,
-                                                                40.0, 0.0, 0.0),
-                                                    child: FFButtonWidget(
-                                                      onPressed: () async {
-                                                        var _shouldSetState =
-                                                            false;
-                                                        if (valueOrDefault(
-                                                                    currentUserDocument
-                                                                        ?.stripeAccountID,
-                                                                    '') ==
-                                                                '') {
-                                                          await currentUserReference!
-                                                              .update(
-                                                                  createUsersRecordData(
-                                                            stripeAccountID: '',
-                                                          ));
-                                                        }
-                                                        if (valueOrDefault<
-                                                                    bool>(
-                                                                currentUserDocument
-                                                                    ?.stripeChargesEnabled,
-                                                                false) &&
-                                                            (valueOrDefault(
-                                                                        currentUserDocument
-                                                                            ?.stripeAccountID,
-                                                                        '') !=
-                                                                    '')) {
-                                                        } else if (valueOrDefault(
-                                                                    currentUserDocument
-                                                                        ?.stripeAccountID,
-                                                                    '') !=
-                                                                '') {
-                                                          var confirmDialogResponse =
-                                                              await showDialog<
-                                                                      bool>(
-                                                                    context:
-                                                                        context,
-                                                                    builder:
-                                                                        (alertDialogContext) {
-                                                                      return AlertDialog(
-                                                                        title: Text(
-                                                                            'Set up Your Stripe Account'),
-                                                                        content:
-                                                                            Text('Please finish setting up your Stripe account to sell'),
-                                                                        actions: [
-                                                                          TextButton(
-                                                                            onPressed: () =>
-                                                                                Navigator.pop(alertDialogContext, false),
-                                                                            child:
-                                                                                Text('Cancel'),
-                                                                          ),
-                                                                          TextButton(
-                                                                            onPressed: () =>
-                                                                                Navigator.pop(alertDialogContext, true),
-                                                                            child:
-                                                                                Text('Proceed'),
-                                                                          ),
-                                                                        ],
-                                                                      );
-                                                                    },
-                                                                  ) ??
-                                                                  false;
-                                                          if (!confirmDialogResponse) {
-                                                            if (_shouldSetState)
-                                                              safeSetState(
-                                                                  () {});
-                                                            return;
-                                                          }
-                                                          _model.stripeRetrieveAccountInfo =
-                                                              await StripeGroup
-                                                                  .retrieveAccountInfoCall
-                                                                  .call(
-                                                            accountID: valueOrDefault(
-                                                                currentUserDocument
-                                                                    ?.stripeAccountID,
-                                                                ''),
-                                                          );
-
-                                                          _shouldSetState =
-                                                              true;
-                                                          if (!(_model
-                                                                  .stripeRetrieveAccountInfo
-                                                                  ?.succeeded ??
-                                                              true)) {
-                                                            if (_shouldSetState)
-                                                              safeSetState(
-                                                                  () {});
-                                                            return;
-                                                          }
-                                                          if (StripeGroup
-                                                              .retrieveAccountInfoCall
-                                                              .chargesEnabled(
-                                                            (_model.stripeRetrieveAccountInfo
-                                                                    ?.jsonBody ??
-                                                                ''),
-                                                          )!) {
-                                                            await currentUserReference!
-                                                                .update(
-                                                                    createUsersRecordData(
-                                                              stripeChargesEnabled:
-                                                                  true,
-                                                            ));
-                                                          } else {
-                                                            _model.stripeCreateAccountLink2 =
-                                                                await StripeGroup
-                                                                    .createAccountLinkCall
-                                                                    .call(
-                                                              account: valueOrDefault(
-                                                                  currentUserDocument
-                                                                      ?.stripeAccountID,
-                                                                  ''),
-                                                              type:
-                                                                  'account_onboarding',
-                                                              refreshUrl: _model
-                                                                  .linkToApp,
-                                                              returnUrl: _model
-                                                                  .linkToApp,
-                                                            );
-
-                                                            _shouldSetState =
-                                                                true;
-                                                            if ((_model
-                                                                    .stripeCreateAccountLink2
-                                                                    ?.succeeded ??
-                                                                true)) {
-                                                              await launchURL(
-                                                                  StripeGroup
-                                                                      .createAccountLinkCall
-                                                                      .url(
-                                                                (_model.stripeCreateAccountLink2
-                                                                        ?.jsonBody ??
-                                                                    ''),
-                                                              )!);
-                                                            } else {
-                                                              if (_shouldSetState)
-                                                                safeSetState(
-                                                                    () {});
-                                                              return;
-                                                            }
-
-                                                            _model.stripeRetrieveAccountInfo2 =
-                                                                await StripeGroup
-                                                                    .retrieveAccountInfoCall
-                                                                    .call(
-                                                              accountID: valueOrDefault(
-                                                                  currentUserDocument
-                                                                      ?.stripeAccountID,
-                                                                  ''),
-                                                            );
-
-                                                            _shouldSetState =
-                                                                true;
-                                                            if ((_model
-                                                                    .stripeRetrieveAccountInfo2
-                                                                    ?.succeeded ??
-                                                                true)) {
-                                                              if (StripeGroup
-                                                                  .retrieveAccountInfoCall
-                                                                  .chargesEnabled(
-                                                                (_model.stripeRetrieveAccountInfo2
-                                                                        ?.jsonBody ??
-                                                                    ''),
-                                                              )!) {
-                                                                await currentUserReference!
-                                                                    .update(
-                                                                        createUsersRecordData(
-                                                                  stripeChargesEnabled:
-                                                                      true,
-                                                                ));
-                                                              } else {
-                                                                if (_shouldSetState)
-                                                                  safeSetState(
-                                                                      () {});
-                                                                return;
-                                                              }
-                                                            } else {
-                                                              if (_shouldSetState)
-                                                                safeSetState(
-                                                                    () {});
-                                                              return;
-                                                            }
-                                                          }
-                                                        } else {
-                                                          var confirmDialogResponse =
-                                                              await showDialog<
-                                                                      bool>(
-                                                                    context:
-                                                                        context,
-                                                                    builder:
-                                                                        (alertDialogContext) {
-                                                                      return AlertDialog(
-                                                                        title: Text(
-                                                                            'Set up Your Stripe Account'),
-                                                                        content:
-                                                                            Text('Please set up a Stripe account to sell your produce'),
-                                                                        actions: [
-                                                                          TextButton(
-                                                                            onPressed: () =>
-                                                                                Navigator.pop(alertDialogContext, false),
-                                                                            child:
-                                                                                Text('Cancel'),
-                                                                          ),
-                                                                          TextButton(
-                                                                            onPressed: () =>
-                                                                                Navigator.pop(alertDialogContext, true),
-                                                                            child:
-                                                                                Text('Proceed'),
-                                                                          ),
-                                                                        ],
-                                                                      );
-                                                                    },
-                                                                  ) ??
-                                                                  false;
-                                                          if (!confirmDialogResponse) {
-                                                            if (_shouldSetState)
-                                                              safeSetState(
-                                                                  () {});
-                                                            return;
-                                                          }
-                                                          _model.createStripeAccount =
-                                                              await StripeGroup
-                                                                  .accountsCall
-                                                                  .call(
-                                                            businessType:
-                                                                'individual',
-                                                            type: 'standard',
-                                                            country: 'us',
-                                                            email:
-                                                                currentUserEmail,
-                                                          );
-
-                                                          _shouldSetState =
-                                                              true;
-                                                          if ((_model
-                                                                  .createStripeAccount
-                                                                  ?.succeeded ??
-                                                              true)) {
-                                                            await currentUserReference!
-                                                                .update(
-                                                                    createUsersRecordData(
-                                                              stripeAccountID:
-                                                                  StripeGroup
-                                                                      .accountsCall
-                                                                      .id(
-                                                                (_model.createStripeAccount
-                                                                        ?.jsonBody ??
-                                                                    ''),
-                                                              ),
-                                                            ));
-                                                            _model.stripeCreateAccountLink =
-                                                                await StripeGroup
-                                                                    .createAccountLinkCall
-                                                                    .call(
-                                                              account: StripeGroup
-                                                                  .accountsCall
-                                                                  .id(
-                                                                (_model.createStripeAccount
-                                                                        ?.jsonBody ??
-                                                                    ''),
-                                                              ),
-                                                              type:
-                                                                  'account_onboarding',
-                                                              refreshUrl: _model
-                                                                  .linkToApp,
-                                                              returnUrl: _model
-                                                                  .linkToApp,
-                                                            );
-
-                                                            _shouldSetState =
-                                                                true;
-                                                            if ((_model
-                                                                    .stripeCreateAccountLink
-                                                                    ?.succeeded ??
-                                                                true)) {
-                                                              await currentUserReference!
-                                                                  .update(
-                                                                      createUsersRecordData(
-                                                                stripeAccountSetup:
-                                                                    StripeGroup
-                                                                        .createAccountLinkCall
-                                                                        .url(
-                                                                  (_model.stripeCreateAccountLink
-                                                                          ?.jsonBody ??
-                                                                      ''),
-                                                                ),
-                                                              ));
-                                                              await launchURL(
-                                                                  StripeGroup
-                                                                      .createAccountLinkCall
-                                                                      .url(
-                                                                (_model.stripeCreateAccountLink
-                                                                        ?.jsonBody ??
-                                                                    ''),
-                                                              )!);
-                                                            } else {
-                                                              if (_shouldSetState)
-                                                                safeSetState(
-                                                                    () {});
-                                                              return;
-                                                            }
-                                                          } else {
-                                                            if (_shouldSetState)
-                                                              safeSetState(
-                                                                  () {});
-                                                            return;
-                                                          }
-
-                                                          _model.stripeRetrieveAccountInfo3 =
-                                                              await StripeGroup
-                                                                  .retrieveAccountInfoCall
-                                                                  .call(
-                                                            accountID: valueOrDefault(
-                                                                currentUserDocument
-                                                                    ?.stripeAccountID,
-                                                                ''),
-                                                          );
-
-                                                          _shouldSetState =
-                                                              true;
-                                                          if ((_model
-                                                                  .stripeRetrieveAccountInfo3
-                                                                  ?.succeeded ??
-                                                              true)) {
-                                                            if (StripeGroup
-                                                                .retrieveAccountInfoCall
-                                                                .chargesEnabled(
-                                                              (_model.stripeRetrieveAccountInfo3
-                                                                      ?.jsonBody ??
-                                                                  ''),
-                                                            )!) {
-                                                              await currentUserReference!
-                                                                  .update(
-                                                                      createUsersRecordData(
-                                                                stripeChargesEnabled:
-                                                                    true,
-                                                              ));
-                                                            } else {
-                                                              if (_shouldSetState)
-                                                                safeSetState(
-                                                                    () {});
-                                                              return;
-                                                            }
-                                                          } else {
-                                                            if (_shouldSetState)
-                                                              safeSetState(
-                                                                  () {});
-                                                            return;
-                                                          }
-                                                        }
-
-                                                        if (_model
-                                                                .tabBarCurrentIndex1 ==
-                                                            0) {
-                                                          safeSetState(() {
-                                                            _model
-                                                                .tabBarController1!
-                                                                .animateTo(
-                                                              1,
-                                                              duration: Duration(
-                                                                  milliseconds:
-                                                                      300),
-                                                              curve:
-                                                                  Curves.ease,
-                                                            );
-                                                          });
-
-                                                          context.pushNamed(
-                                                              PostListingWidget
-                                                                  .routeName);
-                                                        } else {
-                                                          context.pushNamed(
-                                                              PostListingWidget
-                                                                  .routeName);
-                                                        }
-
-                                                        if (_shouldSetState)
-                                                          safeSetState(() {});
-                                                      },
-                                                      text: 'Sell',
-                                                      options: FFButtonOptions(
-                                                        width: 70.0,
-                                                        height: 35.0,
-                                                        padding:
-                                                            EdgeInsetsDirectional
-                                                                .fromSTEB(
-                                                                    0.0,
-                                                                    0.0,
-                                                                    0.0,
-                                                                    0.0),
-                                                        iconPadding:
-                                                            EdgeInsetsDirectional
-                                                                .fromSTEB(
-                                                                    0.0,
-                                                                    0.0,
-                                                                    0.0,
-                                                                    0.0),
-                                                        color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .secondary,
-                                                        textStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelSmall
-                                                                .override(
-                                                                  font: GoogleFonts
-                                                                      .ibmPlexMono(
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .normal,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelSmall
-                                                                        .fontStyle,
-                                                                  ),
-                                                                  color: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .primaryBackground,
-                                                                  fontSize:
-                                                                      18.0,
-                                                                  letterSpacing:
-                                                                      0.0,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .normal,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelSmall
-                                                                      .fontStyle,
-                                                                ),
-                                                        elevation: 0.0,
-                                                        borderSide: BorderSide(
-                                                          color: Colors
-                                                              .transparent,
-                                                        ),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(8.0),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                          if ((_model.tabBarCurrentIndex1 ==
-                                                  1) &&
-                                              valueOrDefault<bool>(
-                                                  currentUserDocument
-                                                      ?.stripeChargesEnabled,
-                                                  false))
-                                            Align(
-                                              alignment: AlignmentDirectional(
-                                                  1.0, -1.0),
-                                              child: Padding(
-                                                padding: EdgeInsetsDirectional
-                                                    .fromSTEB(
-                                                        0.0, 0.0, 0.0, 15.0),
-                                                child: AuthUserStreamWidget(
-                                                  builder: (context) => InkWell(
-                                                    splashColor:
-                                                        Colors.transparent,
-                                                    focusColor:
-                                                        Colors.transparent,
-                                                    hoverColor:
-                                                        Colors.transparent,
-                                                    highlightColor:
-                                                        Colors.transparent,
-                                                    onTap: () async {
-                                                      context.pushNamed(
-                                                          BasketPageWidget
-                                                              .routeName);
-                                                    },
-                                                    child: Container(
-                                                      decoration: BoxDecoration(
-                                                        color: FlutterFlowTheme
-                                                                .of(context)
-                                                            .secondaryBackground,
-                                                      ),
-                                                      child: InkWell(
-                                                        splashColor:
-                                                            Colors.transparent,
-                                                        focusColor:
-                                                            Colors.transparent,
-                                                        hoverColor:
-                                                            Colors.transparent,
-                                                        highlightColor:
-                                                            Colors.transparent,
-                                                        onTap: () async {
-                                                          context.pushNamed(
-                                                              SellerOrdersPageWidget
-                                                                  .routeName);
-                                                        },
-                                                        child: Icon(
-                                                          Icons.sell_rounded,
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .secondary,
-                                                          size: 40.0,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          if (_model.tabBarCurrentIndex1 == 0)
-                                            Align(
-                                              alignment: AlignmentDirectional(
-                                                  1.0, -1.0),
-                                              child: Padding(
-                                                padding: EdgeInsetsDirectional
-                                                    .fromSTEB(
-                                                        0.0, 0.0, 0.0, 15.0),
-                                                child: InkWell(
-                                                  splashColor:
-                                                      Colors.transparent,
-                                                  focusColor:
-                                                      Colors.transparent,
-                                                  hoverColor:
-                                                      Colors.transparent,
-                                                  highlightColor:
-                                                      Colors.transparent,
-                                                  onTap: () async {
-                                                    context.pushNamed(
-                                                        BasketPageWidget
-                                                            .routeName);
-                                                  },
-                                                  child: Container(
-                                                    decoration: BoxDecoration(
-                                                      color: FlutterFlowTheme
-                                                              .of(context)
-                                                          .secondaryBackground,
-                                                    ),
-                                                    child: Icon(
-                                                      Icons
-                                                          .shopping_basket_rounded,
-                                                      color:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .accent2,
-                                                      size: 40.0,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  Builder(
-                                    builder: (context) {
-                                      if (_model.tabBarCurrentIndex1 == 0) {
-                                        return Container(
-                                          width: 382.0,
-                                          height: 47.0,
-                                          decoration: BoxDecoration(),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.max,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Builder(
-                                                builder: (context) {
-                                                  if (currentUserDocument
-                                                          ?.location ==
-                                                      null) {
-                                                    return Padding(
-                                                      padding:
-                                                          EdgeInsetsDirectional
-                                                              .fromSTEB(
-                                                                  10.0,
-                                                                  0.0,
-                                                                  180.0,
-                                                                  0.0),
-                                                      child:
-                                                          FlutterFlowIconButton(
-                                                        borderColor:
-                                                            Colors.transparent,
-                                                        borderRadius: 20.0,
-                                                        borderWidth: 1.0,
-                                                        buttonSize: 55.0,
-                                                        icon: Icon(
-                                                          Icons
-                                                              .location_off_outlined,
-                                                          color:
-                                                              Color(0xFF00ADEA),
-                                                          size: 40.0,
-                                                        ),
-                                                        onPressed: () async {
-                                                          var confirmDialogResponse =
-                                                              await showDialog<
-                                                                      bool>(
-                                                                    context:
-                                                                        context,
-                                                                    builder:
-                                                                        (alertDialogContext) {
-                                                                      return AlertDialog(
-                                                                        title: Text(
-                                                                            'Location Services'),
-                                                                        content:
-                                                                            Text('In order to search nearby, this app requires access to your current location.'),
-                                                                        actions: [
-                                                                          TextButton(
-                                                                            onPressed: () =>
-                                                                                Navigator.pop(alertDialogContext, false),
-                                                                            child:
-                                                                                Text('Not Now'),
-                                                                          ),
-                                                                          TextButton(
-                                                                            onPressed: () =>
-                                                                                Navigator.pop(alertDialogContext, true),
-                                                                            child:
-                                                                                Text('Confirm'),
-                                                                          ),
-                                                                        ],
-                                                                      );
-                                                                    },
-                                                                  ) ??
-                                                                  false;
-                                                          if (confirmDialogResponse) {
-                                                            context.pushNamed(
-                                                                LocationServicesWidget
-                                                                    .routeName);
-                                                          }
-                                                        },
-                                                      ),
-                                                    );
-                                                  } else {
-                                                    return Container(
-                                                      height: 42.0,
-                                                      decoration:
-                                                          BoxDecoration(),
-                                                      child: Column(
-                                                        mainAxisSize:
-                                                            MainAxisSize.max,
-                                                        mainAxisAlignment:
-                                                            MainAxisAlignment
-                                                                .center,
-                                                        children: [
-                                                          Container(
-                                                            decoration:
-                                                                BoxDecoration(),
-                                                            child: Row(
-                                                              mainAxisSize:
-                                                                  MainAxisSize
-                                                                      .max,
-                                                              children: [
-                                                                Align(
-                                                                  alignment:
-                                                                      AlignmentDirectional(
-                                                                          1.0,
-                                                                          0.0),
-                                                                  child:
-                                                                      Container(
-                                                                    decoration:
-                                                                        BoxDecoration(),
-                                                                    child:
-                                                                        InkWell(
-                                                                      splashColor:
-                                                                          Colors
-                                                                              .transparent,
-                                                                      focusColor:
-                                                                          Colors
-                                                                              .transparent,
-                                                                      hoverColor:
-                                                                          Colors
-                                                                              .transparent,
-                                                                      highlightColor:
-                                                                          Colors
-                                                                              .transparent,
-                                                                      onTap:
-                                                                          () async {
-                                                                        context.pushNamed(
-                                                                            LocationServicesWidget.routeName);
-                                                                      },
-                                                                      child:
-                                                                          Icon(
-                                                                        Icons
-                                                                            .location_on,
-                                                                        color: FlutterFlowTheme.of(context)
-                                                                            .primaryText,
-                                                                        size:
-                                                                            24.0,
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                                Padding(
-                                                                  padding: EdgeInsetsDirectional
-                                                                      .fromSTEB(
-                                                                          0.0,
-                                                                          0.0,
-                                                                          10.0,
-                                                                          0.0),
-                                                                  child:
-                                                                      Container(
-                                                                    width:
-                                                                        143.0,
-                                                                    height:
-                                                                        20.0,
-                                                                    decoration:
-                                                                        BoxDecoration(),
-                                                                    child:
-                                                                        SingleChildScrollView(
-                                                                      scrollDirection:
-                                                                          Axis.horizontal,
-                                                                      child:
-                                                                          Row(
-                                                                        mainAxisSize:
-                                                                            MainAxisSize.max,
-                                                                        mainAxisAlignment:
-                                                                            MainAxisAlignment.center,
-                                                                        children: [
-                                                                          Align(
-                                                                            alignment:
-                                                                                AlignmentDirectional(-1.0, 0.0),
-                                                                            child:
-                                                                                Padding(
-                                                                              padding: EdgeInsetsDirectional.fromSTEB(0.0, 3.0, 0.0, 0.0),
-                                                                              child: AuthUserStreamWidget(
-                                                                                builder: (context) => Text(
-                                                                                  valueOrDefault(currentUserDocument?.city, ''),
-                                                                                  style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                        font: GoogleFonts.ibmPlexMono(
-                                                                                          fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                                          fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                                        ),
-                                                                                        fontSize: 14.0,
-                                                                                        letterSpacing: 0.0,
-                                                                                        fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                                        fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                                      ),
-                                                                                ),
-                                                                              ),
-                                                                            ),
-                                                                          ),
-                                                                        ],
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                              ],
-                                                            ),
-                                                          ),
-                                                          Padding(
-                                                            padding:
-                                                                EdgeInsetsDirectional
-                                                                    .fromSTEB(
-                                                                        0.0,
-                                                                        0.0,
-                                                                        5.0,
-                                                                        0.0),
-                                                            child: Container(
-                                                              width: 175.0,
-                                                              height: 1.0,
-                                                              decoration:
-                                                                  BoxDecoration(
-                                                                color: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .secondaryBackground,
-                                                                border:
-                                                                    Border.all(
-                                                                  color: Color(
-                                                                      0xFFA3A2A2),
-                                                                  width: 1.0,
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    );
-                                                  }
-                                                },
-                                              ),
-                                              if (_model.filtersImplementedHere)
-                                                SizedBox(
-                                                  height: 35.0,
-                                                  child: VerticalDivider(
-                                                    thickness: 2.0,
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .primaryText,
-                                                  ),
-                                                ),
-                                              Container(
-                                                width: 31.0,
-                                                decoration: BoxDecoration(),
-                                                child: Visibility(
-                                                  visible: _model
-                                                      .filtersImplementedHere,
-                                                  child: InkWell(
-                                                    splashColor:
-                                                        Colors.transparent,
-                                                    focusColor:
-                                                        Colors.transparent,
-                                                    hoverColor:
-                                                        Colors.transparent,
-                                                    highlightColor:
-                                                        Colors.transparent,
-                                                    onTap: () async {
-                                                      await showModalBottomSheet(
-                                                        isScrollControlled:
-                                                            true,
-                                                        backgroundColor:
-                                                            Colors.transparent,
-                                                        context: context,
-                                                        builder: (context) {
-                                                          return GestureDetector(
-                                                            onTap: () {
-                                                              FocusScope.of(
-                                                                      context)
-                                                                  .unfocus();
-                                                              FocusManager
-                                                                  .instance
-                                                                  .primaryFocus
-                                                                  ?.unfocus();
-                                                            },
-                                                            child: Padding(
-                                                              padding: MediaQuery
-                                                                  .viewInsetsOf(
-                                                                      context),
-                                                              child: Container(
-                                                                height: 660.0,
-                                                                child:
-                                                                    FilterOverlayWidget(),
-                                                              ),
-                                                            ),
-                                                          );
-                                                        },
-                                                      ).then((value) =>
-                                                          safeSetState(() {}));
-                                                    },
-                                                    child: Icon(
-                                                      Icons.filter_list_sharp,
-                                                      color:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .primaryText,
-                                                      size: 24.0,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                              SizedBox(
-                                                height: 35.0,
-                                                child: VerticalDivider(
-                                                  thickness: 2.0,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primaryText,
-                                                ),
-                                              ),
-                                              Flexible(
-                                                child: InkWell(
-                                                  splashColor:
-                                                      Colors.transparent,
-                                                  focusColor:
-                                                      Colors.transparent,
-                                                  hoverColor:
-                                                      Colors.transparent,
-                                                  highlightColor:
-                                                      Colors.transparent,
-                                                  onTap: () async {
-                                                    _model.formatSplit =
-                                                        !_model.formatSplit;
-                                                    safeSetState(() {});
-                                                  },
-                                                  child: Container(
-                                                    height: 30.0,
-                                                    constraints: BoxConstraints(
-                                                      maxWidth: 50.0,
-                                                    ),
-                                                    decoration: BoxDecoration(),
-                                                    child: Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.max,
-                                                      children: [
-                                                        InkWell(
-                                                          splashColor: Colors
-                                                              .transparent,
-                                                          focusColor: Colors
-                                                              .transparent,
-                                                          hoverColor: Colors
-                                                              .transparent,
-                                                          highlightColor: Colors
-                                                              .transparent,
-                                                          onTap: () async {
-                                                            _model.formatSplit =
-                                                                !_model
-                                                                    .formatSplit;
-                                                            safeSetState(() {});
-                                                          },
-                                                          child: Icon(
-                                                            Icons
-                                                                .splitscreen_rounded,
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .primaryText,
-                                                            size: 24.0,
-                                                          ),
-                                                        ),
-                                                        InkWell(
-                                                          splashColor: Colors
-                                                              .transparent,
-                                                          focusColor: Colors
-                                                              .transparent,
-                                                          hoverColor: Colors
-                                                              .transparent,
-                                                          highlightColor: Colors
-                                                              .transparent,
-                                                          onTap: () async {
-                                                            _model.formatSplit =
-                                                                !_model
-                                                                    .formatSplit;
-                                                            safeSetState(() {});
-                                                          },
-                                                          child: Icon(
-                                                            Icons
-                                                                .square_outlined,
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .primaryText,
-                                                            size: 24.0,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                      } else {
-                                        return Container(
-                                          width: 382.0,
-                                          height: 47.0,
-                                          decoration: BoxDecoration(),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.max,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Flexible(
-                                                child: Padding(
-                                                  padding: EdgeInsetsDirectional
-                                                      .fromSTEB(
-                                                          5.0, 5.0, 10.0, 5.0),
-                                                  child: Container(
-                                                    width: 200.0,
-                                                    child: TextFormField(
-                                                      controller:
-                                                          _model.textController,
-                                                      focusNode: _model
-                                                          .textFieldFocusNode,
-                                                      autofocus: false,
-                                                      obscureText: false,
-                                                      decoration:
-                                                          InputDecoration(
-                                                        isDense: true,
-                                                        hintText: 'Search',
-                                                        hintStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .override(
-                                                                  font: GoogleFonts
-                                                                      .ibmPlexMono(
-                                                                    fontWeight: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontWeight,
-                                                                    fontStyle: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .labelMedium
-                                                                        .fontStyle,
-                                                                  ),
-                                                                  color: Color(
-                                                                      0x8200ADEA),
-                                                                  fontSize:
-                                                                      13.0,
-                                                                  letterSpacing:
-                                                                      0.0,
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .labelMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                        enabledBorder:
-                                                            OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                            color: Color(
-                                                                0x7900ADEA),
-                                                            width: 2.0,
-                                                          ),
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(
-                                                                      24.0),
-                                                        ),
-                                                        focusedBorder:
-                                                            OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .secondary,
-                                                            width: 2.0,
-                                                          ),
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(
-                                                                      24.0),
-                                                        ),
-                                                        errorBorder:
-                                                            OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .error,
-                                                            width: 2.0,
-                                                          ),
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(
-                                                                      24.0),
-                                                        ),
-                                                        focusedErrorBorder:
-                                                            OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .error,
-                                                            width: 2.0,
-                                                          ),
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(
-                                                                      24.0),
-                                                        ),
-                                                        filled: true,
-                                                        fillColor:
-                                                            Color(0x1A00ADEA),
-                                                        prefixIcon: Icon(
-                                                          Icons.search_rounded,
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .secondary,
-                                                        ),
-                                                      ),
-                                                      style:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .bodyMedium
-                                                              .override(
-                                                                font:
-                                                                    GoogleFonts
-                                                                        .inter(
-                                                                  fontWeight: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontWeight,
-                                                                  fontStyle: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium
-                                                                      .fontStyle,
-                                                                ),
-                                                                fontSize: 13.0,
-                                                                letterSpacing:
-                                                                    0.0,
-                                                                fontWeight: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontWeight,
-                                                                fontStyle: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                              ),
-                                                      cursorColor:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .primaryText,
-                                                      validator: _model
-                                                          .textControllerValidator
-                                                          .asValidator(context),
-                                                    ),
-                                                  ).animateOnActionTrigger(
-                                                    animationsMap[
-                                                        'textFieldOnActionTriggerAnimation']!,
-                                                  ),
-                                                ),
-                                              ),
-                                              if (_model.filtersImplementedHere)
-                                                SizedBox(
-                                                  height: 35.0,
-                                                  child: VerticalDivider(
-                                                    thickness: 2.0,
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .primaryText,
-                                                  ),
-                                                ),
-                                              if (_model.filtersImplementedHere)
-                                                Container(
-                                                  width: 31.0,
-                                                  decoration: BoxDecoration(),
-                                                  child: Icon(
-                                                    Icons.filter_list_sharp,
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .primaryText,
-                                                    size: 24.0,
-                                                  ),
-                                                ),
-                                              SizedBox(
-                                                height: 35.0,
-                                                child: VerticalDivider(
-                                                  thickness: 2.0,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primaryText,
-                                                ),
-                                              ),
-                                              InkWell(
-                                                splashColor: Colors.transparent,
-                                                focusColor: Colors.transparent,
-                                                hoverColor: Colors.transparent,
-                                                highlightColor:
-                                                    Colors.transparent,
-                                                onTap: () async {
-                                                  _model.formatSplit =
-                                                      !_model.formatSplit;
-                                                  safeSetState(() {});
-                                                },
-                                                child: Icon(
-                                                  Icons.splitscreen_rounded,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primaryText,
-                                                  size: 24.0,
-                                                ),
-                                              ),
-                                              InkWell(
-                                                splashColor: Colors.transparent,
-                                                focusColor: Colors.transparent,
-                                                hoverColor: Colors.transparent,
-                                                highlightColor:
-                                                    Colors.transparent,
-                                                onTap: () async {
-                                                  _model.formatSplit =
-                                                      !_model.formatSplit;
-                                                  safeSetState(() {});
-                                                },
-                                                child: Icon(
-                                                  Icons.square_outlined,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primaryText,
-                                                  size: 24.0,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                      }
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
+                        _buildHeader(context),
                         Expanded(
                           child: Column(
                             children: [
-                              Align(
-                                alignment: Alignment(0.0, 0),
-                                child: FlutterFlowButtonTabBar(
-                                  useToggleButtonStyle: false,
-                                  labelStyle: FlutterFlowTheme.of(context)
-                                      .titleMedium
-                                      .override(
-                                        font: GoogleFonts.ibmPlexMono(
-                                          fontWeight:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleMedium
-                                                  .fontWeight,
-                                          fontStyle:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleMedium
-                                                  .fontStyle,
-                                        ),
-                                        fontSize: 14.0,
-                                        letterSpacing: 0.0,
-                                        fontWeight: FlutterFlowTheme.of(context)
-                                            .titleMedium
-                                            .fontWeight,
-                                        fontStyle: FlutterFlowTheme.of(context)
-                                            .titleMedium
-                                            .fontStyle,
-                                      ),
-                                  unselectedLabelStyle:
-                                      FlutterFlowTheme.of(context)
-                                          .titleMedium
-                                          .override(
-                                            font: GoogleFonts.ibmPlexMono(
-                                              fontWeight:
-                                                  FlutterFlowTheme.of(context)
-                                                      .titleMedium
-                                                      .fontWeight,
-                                              fontStyle:
-                                                  FlutterFlowTheme.of(context)
-                                                      .titleMedium
-                                                      .fontStyle,
-                                            ),
-                                            fontSize: 14.0,
-                                            letterSpacing: 0.0,
-                                            fontWeight:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleMedium
-                                                    .fontWeight,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleMedium
-                                                    .fontStyle,
-                                          ),
-                                  labelColor: FlutterFlowTheme.of(context)
-                                      .primaryBackground,
-                                  unselectedLabelColor:
-                                      FlutterFlowTheme.of(context).primaryText,
-                                  backgroundColor:
-                                      FlutterFlowTheme.of(context).accent2,
-                                  unselectedBackgroundColor:
-                                      FlutterFlowTheme.of(context)
-                                          .secondaryBackground,
-                                  borderColor:
-                                      FlutterFlowTheme.of(context).secondary,
-                                  unselectedBorderColor:
-                                      FlutterFlowTheme.of(context).primaryText,
-                                  borderWidth: 1.5,
-                                  borderRadius: 20.0,
-                                  elevation: 0.0,
-                                  buttonMargin: EdgeInsetsDirectional.fromSTEB(
-                                      8.0, 0.0, 8.0, 0.0),
-                                  padding: EdgeInsets.all(2.0),
-                                  tabs: [
-                                    Tab(
-                                      text: 'Community',
-                                    ),
-                                    Tab(
-                                      text: 'My Listings',
-                                    ),
-                                  ],
-                                  controller: _model.tabBarController1,
-                                  onTap: (i) async {
-                                    [() async {}, () async {}][i]();
-                                  },
-                                ),
-                              ),
                               Expanded(
                                 child: TabBarView(
                                   controller: _model.tabBarController1,
@@ -1647,11 +888,11 @@ class _MarketplaceExploreListingsWidgetState
                                                               ?.toList() ??
                                                           [];
                                                       if (gridView.isEmpty) {
-                                                        return EmptyListMessageWidget(
+                                                        return _MarketEmptyState(
                                                           message1:
-                                                              'No Listings For Sale Near Your Current Location',
+                                                              'Nothing for sale nearby',
                                                           message2:
-                                                              'Please check for more listings at a later time!',
+                                                              'Check back soon, new produce gets listed all the time.',
                                                         );
                                                       }
 
@@ -1800,11 +1041,11 @@ class _MarketplaceExploreListingsWidgetState
                                                               ?.toList() ??
                                                           [];
                                                       if (listView.isEmpty) {
-                                                        return EmptyListMessageWidget(
+                                                        return _MarketEmptyState(
                                                           message1:
-                                                              'No Listings For Sale Near Your Current Location',
+                                                              'Nothing for sale nearby',
                                                           message2:
-                                                              'Please check for more listings at a later time!',
+                                                              'Check back soon, new produce gets listed all the time.',
                                                         );
                                                       }
 
@@ -1912,11 +1153,11 @@ class _MarketplaceExploreListingsWidgetState
                                                 if (grid.isEmpty) {
                                                   return Center(
                                                     child:
-                                                        EmptyListMessageWidget(
+                                                        _MarketEmptyState(
                                                       message1:
-                                                          'No Listings Currently For Sale',
+                                                          'Nothing for sale yet',
                                                       message2:
-                                                          'Please check for more listings at a later time!',
+                                                          'Check back soon, new produce gets listed all the time.',
                                                     ),
                                                   );
                                                 }
@@ -2035,11 +1276,11 @@ class _MarketplaceExploreListingsWidgetState
                                                       if (grid2.isEmpty) {
                                                         return Center(
                                                           child:
-                                                              EmptyListMessageWidget(
+                                                              _MarketEmptyState(
                                                             message1:
-                                                                'No Listings Currently For Sale',
+                                                                'Nothing for sale yet',
                                                             message2:
-                                                                'Please check for more listings at a later time!',
+                                                                'Check back soon, new produce gets listed all the time.',
                                                           ),
                                                         );
                                                       }
@@ -2163,11 +1404,11 @@ class _MarketplaceExploreListingsWidgetState
                                                       if (listView1.isEmpty) {
                                                         return Center(
                                                           child:
-                                                              EmptyListMessageWidget(
+                                                              _MarketEmptyState(
                                                             message1:
-                                                                'No Listings Currently For Sale',
+                                                                'Nothing for sale yet',
                                                             message2:
-                                                                'Please check for more listings at a later time!',
+                                                                'Check back soon, new produce gets listed all the time.',
                                                           ),
                                                         );
                                                       }
@@ -2274,11 +1515,11 @@ class _MarketplaceExploreListingsWidgetState
                                                 if (grid3.isEmpty) {
                                                   return Center(
                                                     child:
-                                                        EmptyListMessageWidget(
+                                                        _MarketEmptyState(
                                                       message1:
-                                                          'No Current Active Listings',
+                                                          'No listings yet',
                                                       message2:
-                                                          'You can create one now by pressing the Sell button above! ',
+                                                          'Tap Sell to list your first item.',
                                                     ),
                                                   );
                                                 }
@@ -2391,7 +1632,7 @@ class _MarketplaceExploreListingsWidgetState
                                                       Axis.vertical,
                                                   itemCount: listView2.length,
                                                   separatorBuilder: (_, __) =>
-                                                      SizedBox(height: 100.0),
+                                                      SizedBox(height: 12.0),
                                                   itemBuilder: (context,
                                                       listView2Index) {
                                                     final listView2Item =
@@ -2513,7 +1754,7 @@ class _MarketplaceExploreListingsWidgetState
                                         style: FlutterFlowTheme.of(context)
                                             .bodyMedium
                                             .override(
-                                              font: GoogleFonts.ibmPlexMono(
+                                              font: GoogleFonts.inter(
                                                 fontWeight:
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
@@ -2920,11 +2161,11 @@ class _MarketplaceExploreListingsWidgetState
                                                           ?.toList() ??
                                                       [];
                                                   if (gridView.isEmpty) {
-                                                    return EmptyListMessageWidget(
+                                                    return _MarketEmptyState(
                                                       message1:
-                                                          'No Listings For Sale Near Your Current Location',
+                                                          'Nothing for sale nearby',
                                                       message2:
-                                                          'Please check for more listings at a later time!',
+                                                          'Check back soon, new produce gets listed all the time.',
                                                     );
                                                   }
 
@@ -3043,11 +2284,11 @@ class _MarketplaceExploreListingsWidgetState
                                                   if (grid5.isEmpty) {
                                                     return Center(
                                                       child:
-                                                          EmptyListMessageWidget(
+                                                          _MarketEmptyState(
                                                         message1:
-                                                            'No Listings Currently For Sale',
+                                                            'Nothing for sale yet',
                                                         message2:
-                                                            'Please check for more listings at a later time!',
+                                                            'Check back soon, new produce gets listed all the time.',
                                                       ),
                                                     );
                                                   }
@@ -3162,6 +2403,59 @@ class _MarketplaceExploreListingsWidgetState
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Empty state matching Home / Profile: soft blue circle, bold line, grey text.
+class _MarketEmptyState extends StatelessWidget {
+  const _MarketEmptyState({this.message1, this.message2});
+
+  final String? message1;
+  final String? message2;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final blue = theme.secondary;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64.0,
+              height: 64.0,
+              decoration: BoxDecoration(
+                color: blue.withOpacity(0.10),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.storefront_outlined, size: 30.0, color: blue),
+            ),
+            const SizedBox(height: 14.0),
+            Text(
+              message1 ?? '',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 17.0,
+                fontWeight: FontWeight.w600,
+                color: theme.primaryText,
+              ),
+            ),
+            const SizedBox(height: 4.0),
+            Text(
+              message2 ?? '',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 14.0,
+                color: theme.secondaryText,
+              ),
+            ),
+          ],
         ),
       ),
     );

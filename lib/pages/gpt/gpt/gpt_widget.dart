@@ -125,6 +125,152 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  // ---------------------------------------------------------------------------
+  // Sending a question
+  // ---------------------------------------------------------------------------
+
+  bool _sending = false;
+
+  /// Sends the question to the assistant and waits for the reply.
+  ///
+  /// The old loop compared the run status to itself, so it never saw the
+  /// reply and kept calling OpenAI forever. This version polls once a second,
+  /// stops after a minute or when the run finishes/fails, clears the input,
+  /// and saves the chat if one is open (pressing Enter used to crash here
+  /// when no saved chat was selected).
+  Future<void> _sendQuestion() async {
+    final question =
+        _model.questionTestFieldTextController?.text.trim() ?? '';
+    if (question.isEmpty || _sending) return;
+
+    safeSetState(() => _sending = true);
+    _model.questionTestFieldTextController?.clear();
+    FFAppState().DisplaySuggestedQuestions = false;
+
+    try {
+      final threadId = valueOrDefault(currentUserDocument?.threadID, '');
+
+      _model.threadMessageCreation = await OpenAIChatGPTGroup.messageCall.call(
+        threadId: threadId,
+        content: question,
+      );
+      _model.addToChatHistory(ContentStruct(
+        type: 'user',
+        text: TextStruct(value: question),
+      ));
+      safeSetState(() {});
+      if (!(_model.threadMessageCreation?.succeeded ?? true)) return;
+
+      _model.assistantrun = await OpenAIChatGPTGroup.runCall.call(
+        threadId: threadId,
+        assistantId: FFAppConstants.assistantId,
+      );
+      if (!(_model.assistantrun?.succeeded ?? true)) return;
+
+      for (var attempt = 0; attempt < 60; attempt++) {
+        await Future.delayed(const Duration(seconds: 1));
+        if (!mounted) return;
+
+        _model.assistantStatus = await OpenAIChatGPTGroup.retrieverunCall.call(
+          threadId: threadId,
+        );
+        if (!(_model.assistantStatus?.succeeded ?? false)) continue;
+
+        final runStatus = OpenAIChatGPTGroup.retrieverunCall.status(
+          (_model.assistantStatus?.jsonBody ?? ''),
+        );
+
+        if (runStatus == 'completed') {
+          _model.chatMessagesList = await OpenAIChatGPTGroup.messagesCall.call(
+            threadId: threadId,
+          );
+          if (_model.chatMessagesList?.succeeded ?? true) {
+            final reply = ContentStruct.maybeFromMap(
+              OpenAIChatGPTGroup.messagesCall.data(
+                (_model.chatMessagesList?.jsonBody ?? ''),
+              ),
+            );
+            if (reply != null) _model.addToChatHistory(reply);
+          }
+          break;
+        }
+        if (runStatus == 'failed' ||
+            runStatus == 'cancelled' ||
+            runStatus == 'expired') {
+          break;
+        }
+      }
+
+      if (_model.currentChat != null) {
+        await _model.currentChat!.reference.update({
+          ...mapToFirestore({
+            'chatHist': getContentListFirestoreData(_model.chatHistory),
+          }),
+        });
+      }
+    } finally {
+      _model.status = 'queued';
+      if (mounted) safeSetState(() => _sending = false);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Empty chat welcome
+  // ---------------------------------------------------------------------------
+
+  Widget _buildWelcome(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final blue = theme.secondary;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16.0, 64.0, 16.0, 16.0),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 72.0,
+            height: 72.0,
+            decoration: BoxDecoration(
+              color: blue.withOpacity(0.10),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.eco_outlined, size: 34.0, color: blue),
+          ),
+          const SizedBox(height: 16.0),
+          Text(
+            "Hi, I'm Sage",
+            style: GoogleFonts.inter(
+              fontSize: 20.0,
+              fontWeight: FontWeight.w700,
+              color: theme.primaryText,
+            ),
+          ),
+          const SizedBox(height: 6.0),
+          Text(
+            'Ask me anything about your plants, your garden, or what to grow next. You can also send a photo.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 14.0,
+              height: 1.4,
+              color: theme.secondaryText,
+            ),
+          ),
+          if (_sending) ...[
+            const SizedBox(height: 24.0),
+            SizedBox(
+              width: 24.0,
+              height: 24.0,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                valueColor: AlwaysStoppedAnimation<Color>(blue),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     context.watch<FFAppState>();
@@ -188,7 +334,7 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                                       .bodyMedium
                                                       .fontStyle,
                                             ),
-                                            fontSize: 30.0,
+                                            fontSize: 20.0,
                                             letterSpacing: 0.0,
                                             fontWeight:
                                                 FlutterFlowTheme.of(context)
@@ -208,8 +354,8 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                           SizedBox(
                             width: 275.0,
                             child: Divider(
-                              thickness: 4.0,
-                              color: FlutterFlowTheme.of(context).primaryText,
+                              thickness: 1.0,
+                              color: FlutterFlowTheme.of(context).alternate,
                             ),
                           ),
                         ],
@@ -249,7 +395,7 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                 height: 50.0,
                                 child: CircularProgressIndicator(
                                   valueColor: AlwaysStoppedAnimation<Color>(
-                                    FlutterFlowTheme.of(context).primary,
+                                    FlutterFlowTheme.of(context).secondary,
                                   ),
                                 ),
                               ),
@@ -299,12 +445,10 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                     width: 110.0,
                                     height: 59.0,
                                     decoration: BoxDecoration(
-                                      color: Color(0x2500ADEA),
-                                      borderRadius: BorderRadius.circular(24.0),
-                                      border: Border.all(
-                                        color: FlutterFlowTheme.of(context)
-                                            .secondary,
-                                      ),
+                                      color: FlutterFlowTheme.of(context)
+                                          .secondary
+                                          .withOpacity(0.08),
+                                      borderRadius: BorderRadius.circular(14.0),
                                     ),
                                     child: Align(
                                       alignment: AlignmentDirectional(0.0, 0.0),
@@ -347,8 +491,8 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                           SizedBox(
                             width: 275.0,
                             child: Divider(
-                              thickness: 4.0,
-                              color: FlutterFlowTheme.of(context).primaryText,
+                              thickness: 1.0,
+                              color: FlutterFlowTheme.of(context).alternate,
                             ),
                           ),
                         ],
@@ -392,6 +536,11 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                   child: Image.network(
                                     currentUserPhoto,
                                     fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => Icon(
+                                      Icons.person,
+                                      color:
+                                          FlutterFlowTheme.of(context).secondary,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -452,58 +601,13 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                               ),
                             ),
                           ),
-                          FFButtonWidget(
-                            onPressed: () async {
-                              context
-                                  .pushNamed(AccountSettingsWidget.routeName);
-                            },
-                            text: '',
+                          IconButton(
+                            tooltip: 'Settings',
+                            onPressed: () => context
+                                .pushNamed(AccountSettingsWidget.routeName),
                             icon: Icon(
-                              Icons.keyboard_control,
-                              size: 27.0,
-                            ),
-                            options: FFButtonOptions(
-                              width: 53.0,
-                              height: 62.0,
-                              padding: EdgeInsetsDirectional.fromSTEB(
-                                  0.0, 0.0, 0.0, 0.0),
-                              iconPadding: EdgeInsets.all(18.0),
-                              iconColor: Colors.black,
-                              color: FlutterFlowTheme.of(context)
-                                  .secondaryBackground,
-                              textStyle: FlutterFlowTheme.of(context)
-                                  .titleSmall
-                                  .override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .titleSmall
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .titleSmall
-                                          .fontStyle,
-                                    ),
-                                    color: Colors.white,
-                                    fontSize: 100.0,
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .fontStyle,
-                                  ),
-                              elevation: 0.0,
-                              borderSide: BorderSide(
-                                color: FlutterFlowTheme.of(context)
-                                    .secondaryBackground,
-                                width: 0.0,
-                              ),
-                              borderRadius: BorderRadius.only(
-                                bottomLeft: Radius.circular(0.0),
-                                bottomRight: Radius.circular(0.0),
-                                topLeft: Radius.circular(0.0),
-                                topRight: Radius.circular(0.0),
-                              ),
+                              Icons.settings_outlined,
+                              color: FlutterFlowTheme.of(context).secondaryText,
                             ),
                           ),
                         ],
@@ -523,177 +627,43 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                     iconTheme: IconThemeData(
                         color: FlutterFlowTheme.of(context).primaryText),
                     automaticallyImplyLeading: true,
-                    title: Container(
-                      width: double.infinity,
-                      height: 100.0,
-                      constraints: BoxConstraints(
-                        maxWidth: double.infinity,
-                        maxHeight: double.infinity,
-                      ),
-                      decoration: BoxDecoration(
-                        color: FlutterFlowTheme.of(context).secondaryBackground,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.max,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Padding(
-                            padding: EdgeInsetsDirectional.fromSTEB(
-                                0.0, 1.0, 0.0, 0.0),
-                            child: Container(
-                              width: 102.0,
-                              height: 103.0,
-                              decoration: BoxDecoration(
-                                color: FlutterFlowTheme.of(context)
-                                    .secondaryBackground,
-                              ),
-                              alignment: AlignmentDirectional(0.0, 0.0),
-                              child: Align(
-                                alignment: AlignmentDirectional(1.0, 0.0),
-                                child: Padding(
-                                  padding: EdgeInsetsDirectional.fromSTEB(
-                                      0.0, 4.0, 0.0, 0.0),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(0.0),
-                                    child: Image.network(
-                                      'https://storage.googleapis.com/flutterflow-io-6f20.appspot.com/projects/plantculture-mltpm2/assets/yycpavmuy9wd/applogostransparent-23.png',
-                                      width: double.infinity,
-                                      height: double.infinity,
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment(1.0, 0.0),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
+                    title: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.network(
+                          'https://storage.googleapis.com/flutterflow-io-6f20.appspot.com/projects/plantculture-mltpm2/assets/yycpavmuy9wd/applogostransparent-23.png',
+                          width: 28.0,
+                          height: 28.0,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        ),
+                        const SizedBox(width: 8.0),
+                        Text(
+                          'Sage',
+                          style: GoogleFonts.inter(
+                            fontSize: 18.0,
+                            fontWeight: FontWeight.w700,
+                            color: FlutterFlowTheme.of(context).primaryText,
                           ),
-                          Padding(
-                            padding: EdgeInsetsDirectional.fromSTEB(
-                                0.0, 4.0, 0.0, 0.0),
-                            child: AnimatedDefaultTextStyle(
-                              style: FlutterFlowTheme.of(context)
-                                  .headlineMedium
-                                  .override(
-                                    font: GoogleFonts.ibmPlexMono(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .headlineMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .headlineMedium
-                                          .fontStyle,
-                                    ),
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .headlineMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .headlineMedium
-                                        .fontStyle,
-                                  ),
-                              duration: Duration(milliseconds: 600),
-                              curve: Curves.easeIn,
-                              child: Text(
-                                'SageAI',
-                                textAlign: TextAlign.justify,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                     actions: [
-                      Container(
-                        width: 100.0,
-                        height: 100.0,
-                        constraints: BoxConstraints(
-                          maxWidth: double.infinity,
-                          maxHeight: double.infinity,
+                      IconButton(
+                        tooltip: 'New chat',
+                        icon: Icon(
+                          Icons.add_comment_outlined,
+                          color: FlutterFlowTheme.of(context).primaryText,
                         ),
-                        decoration: BoxDecoration(
-                          color:
-                              FlutterFlowTheme.of(context).secondaryBackground,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.max,
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Container(
-                              width: 40.0,
-                              height: 100.0,
-                              constraints: BoxConstraints(
-                                maxWidth: double.infinity,
-                                maxHeight: double.infinity,
-                              ),
-                              decoration: BoxDecoration(
-                                color: FlutterFlowTheme.of(context)
-                                    .secondaryBackground,
-                              ),
-                              alignment: AlignmentDirectional(1.0, 0.0),
-                            ),
-                            Expanded(
-                              child: Padding(
-                                padding: EdgeInsetsDirectional.fromSTEB(
-                                    0.0, 0.0, 0.0, 5.0),
-                                child: FFButtonWidget(
-                                  onPressed: () async {
-                                    _model.chatHistory = [];
-                                    safeSetState(() {});
-                                    FFAppState().DisplaySuggestedQuestions =
-                                        true;
-                                    FFAppState().AIScrollingChatHeight = 65;
-                                    safeSetState(() {});
-                                    _model.currentChat = null;
-                                    safeSetState(() {});
-                                  },
-                                  text: '',
-                                  icon: Icon(
-                                    Icons.add_circle,
-                                    size: 33.0,
-                                  ),
-                                  options: FFButtonOptions(
-                                    width: double.infinity,
-                                    height: double.infinity,
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        0.0, 0.0, 0.0, 0.0),
-                                    iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                        0.0, 10.0, 0.0, 0.0),
-                                    iconColor: FlutterFlowTheme.of(context)
-                                        .primaryText,
-                                    color: FlutterFlowTheme.of(context)
-                                        .secondaryBackground,
-                                    textStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .override(
-                                          font: GoogleFonts.inter(
-                                            fontWeight:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontWeight,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontStyle,
-                                          ),
-                                          color: Colors.white,
-                                          letterSpacing: 0.0,
-                                          fontWeight:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleSmall
-                                                  .fontWeight,
-                                          fontStyle:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleSmall
-                                                  .fontStyle,
-                                        ),
-                                    elevation: 0.0,
-                                    borderRadius: BorderRadius.circular(8.0),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                        onPressed: () {
+                          _model.chatHistory = [];
+                          FFAppState().DisplaySuggestedQuestions = true;
+                          FFAppState().AIScrollingChatHeight = 65;
+                          _model.currentChat = null;
+                          safeSetState(() {});
+                        },
                       ),
+                      const SizedBox(width: 4.0),
                     ],
                     centerTitle: true,
                     toolbarHeight: double.infinity,
@@ -817,14 +787,7 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                                                 .chatHistory
                                                                 .toList();
                                                             if (chat.isEmpty) {
-                                                              return Container(
-                                                                height: MediaQuery.sizeOf(
-                                                                            context)
-                                                                        .height *
-                                                                    0.25,
-                                                                child:
-                                                                    NewLogoWidget(),
-                                                              );
+                                                              return _buildWelcome(context);
                                                             }
 
                                                             return ListView
@@ -891,22 +854,8 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                                                                   }(),
                                                                                 ),
                                                                                 decoration: BoxDecoration(
-                                                                                  color: Color(0xFFDDDDDD),
-                                                                                  boxShadow: [
-                                                                                    BoxShadow(
-                                                                                      blurRadius: 3.0,
-                                                                                      color: Color(0x33000000),
-                                                                                      offset: Offset(
-                                                                                        0.0,
-                                                                                        1.0,
-                                                                                      ),
-                                                                                    )
-                                                                                  ],
-                                                                                  borderRadius: BorderRadius.circular(12.0),
-                                                                                  border: Border.all(
-                                                                                    color: Color(0xFF393939),
-                                                                                    width: 1.0,
-                                                                                  ),
+                                                                                  color: Color(0xFFF2F4F6),
+                                                                                  borderRadius: BorderRadius.circular(16.0),
                                                                                 ),
                                                                                 child: Padding(
                                                                                   padding: EdgeInsets.all(12.0),
@@ -927,7 +876,7 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                                                                           }(),
                                                                                         ),
                                                                                         decoration: BoxDecoration(
-                                                                                          color: Color(0xFFDDDDDD),
+                                                                                          color: Color(0xFFF2F4F6),
                                                                                         ),
                                                                                         child: MarkdownBody(
                                                                                           data: chatItem.text.value,
@@ -975,8 +924,8 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                                                                         padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 4.0, 0.0),
                                                                                         child: Icon(
                                                                                           Icons.content_copy,
-                                                                                          color: FlutterFlowTheme.of(context).primary,
-                                                                                          size: 10.0,
+                                                                                          color: FlutterFlowTheme.of(context).secondaryText,
+                                                                                          size: 12.0,
                                                                                         ),
                                                                                       ),
                                                                                       Text(
@@ -986,8 +935,8 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                                                                                 fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                                 fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                                               ),
-                                                                                              color: FlutterFlowTheme.of(context).primary,
-                                                                                              fontSize: 10.0,
+                                                                                              color: FlutterFlowTheme.of(context).secondaryText,
+                                                                                              fontSize: 12.0,
                                                                                               letterSpacing: 0.0,
                                                                                               fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                                               fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
@@ -1025,11 +974,8 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                                                             ),
                                                                             decoration:
                                                                                 BoxDecoration(
-                                                                              color: Color(0xFFB4ECFF),
-                                                                              borderRadius: BorderRadius.circular(12.0),
-                                                                              border: Border.all(
-                                                                                color: FlutterFlowTheme.of(context).secondary,
-                                                                              ),
+                                                                              color: FlutterFlowTheme.of(context).secondary.withOpacity(0.14),
+                                                                              borderRadius: BorderRadius.circular(16.0),
                                                                             ),
                                                                             child:
                                                                                 Padding(
@@ -1107,8 +1053,7 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                     width: double.infinity,
                                     height: 150.0,
                                     decoration: BoxDecoration(
-                                      color: FlutterFlowTheme.of(context)
-                                          .primaryBackground,
+                                      color: Colors.transparent,
                                     ),
                                     child: Visibility(
                                       visible: FFAppState()
@@ -1129,22 +1074,7 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                               builder: (context, snapshot) {
                                                 // Customize what your widget looks like when it's loading.
                                                 if (!snapshot.hasData) {
-                                                  return Center(
-                                                    child: SizedBox(
-                                                      width: 50.0,
-                                                      height: 50.0,
-                                                      child:
-                                                          CircularProgressIndicator(
-                                                        valueColor:
-                                                            AlwaysStoppedAnimation<
-                                                                Color>(
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .primary,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  );
+                                                  return const SizedBox.shrink();
                                                 }
                                                 List<AIsuggestedQsRecord>
                                                     listViewAIsuggestedQsRecordList =
@@ -1215,18 +1145,14 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                                           ),
                                                           decoration:
                                                               BoxDecoration(
-                                                            color: Color(
-                                                                0x2500ADEA),
+                                                            color: FlutterFlowTheme
+                                                                    .of(context)
+                                                                .secondary
+                                                                .withOpacity(0.08),
                                                             borderRadius:
                                                                 BorderRadius
                                                                     .circular(
-                                                                        24.0),
-                                                            border: Border.all(
-                                                              color: FlutterFlowTheme
-                                                                      .of(context)
-                                                                  .secondary,
-                                                              width: 1.5,
-                                                            ),
+                                                                        16.0),
                                                           ),
                                                           alignment:
                                                               AlignmentDirectional(
@@ -1458,11 +1384,11 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                               borderRadius: 8.0,
                                               buttonSize: 40.0,
                                               icon: Icon(
-                                                Icons.camera_alt,
+                                                Icons.photo_camera_outlined,
                                                 color:
                                                     FlutterFlowTheme.of(context)
-                                                        .primaryText,
-                                                size: 30.0,
+                                                        .secondary,
+                                                size: 26.0,
                                               ),
                                               onPressed: () async {
                                                 // Ask User for Image
@@ -1675,14 +1601,11 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                           8.0, 4.0, 12.0, 4.0),
                                       child: Container(
                                         decoration: BoxDecoration(
-                                          color: Color(0x2500ADEA),
+                                          color: FlutterFlowTheme.of(context)
+                                              .secondary
+                                              .withOpacity(0.08),
                                           borderRadius:
-                                              BorderRadius.circular(35.0),
-                                          border: Border.all(
-                                            color: FlutterFlowTheme.of(context)
-                                                .secondary,
-                                            width: 2.0,
-                                          ),
+                                              BorderRadius.circular(28.0),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
@@ -1697,20 +1620,8 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                                       .questionTestFieldTextController,
                                                   focusNode: _model
                                                       .questionTestFieldFocusNode,
-                                                  onFieldSubmitted: (_) async {
-                                                    await _model
-                                                        .currentChat!.reference
-                                                        .update({
-                                                      ...mapToFirestore(
-                                                        {
-                                                          'chatHist':
-                                                              getContentListFirestoreData(
-                                                            _model.chatHistory,
-                                                          ),
-                                                        },
-                                                      ),
-                                                    });
-                                                  },
+                                                  onFieldSubmitted: (_) =>
+                                                      _sendQuestion(),
                                                   autofocus: false,
                                                   textCapitalization:
                                                       TextCapitalization
@@ -1719,8 +1630,7 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                                       TextInputAction.send,
                                                   obscureText: false,
                                                   decoration: InputDecoration(
-                                                    hintText:
-                                                        'Enter Question Here...',
+                                                    hintText: 'Ask Sage anything...',
                                                     hintStyle: FlutterFlowTheme
                                                             .of(context)
                                                         .bodySmall
@@ -1738,7 +1648,7 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                                                     .bodySmall
                                                                     .fontStyle,
                                                           ),
-                                                          fontSize: 18.0,
+                                                          fontSize: 16.0,
                                                           letterSpacing: 0.0,
                                                           fontWeight:
                                                               FlutterFlowTheme.of(
@@ -1840,7 +1750,7 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                                                   .bodyMedium
                                                                   .fontStyle,
                                                         ),
-                                                        fontSize: 18.0,
+                                                        fontSize: 16.0,
                                                         letterSpacing: 0.0,
                                                         fontWeight:
                                                             FlutterFlowTheme.of(
@@ -1893,130 +1803,14 @@ class _GptWidgetState extends State<GptWidget> with TickerProviderStateMixin {
                                                   borderWidth: 1.0,
                                                   buttonSize: 45.0,
                                                   icon: Icon(
-                                                    Icons.send,
+                                                    Icons.send_rounded,
                                                     color: FlutterFlowTheme.of(
                                                             context)
                                                         .secondary,
                                                     size: 30.0,
                                                   ),
                                                   showLoadingIndicator: true,
-                                                  onPressed: () async {
-                                                    if (_model.questionTestFieldTextController
-                                                                .text !=
-                                                            '') {
-                                                      _model.threadMessageCreation =
-                                                          await OpenAIChatGPTGroup
-                                                              .messageCall
-                                                              .call(
-                                                        threadId: valueOrDefault(
-                                                            currentUserDocument
-                                                                ?.threadID,
-                                                            ''),
-                                                        content: _model
-                                                            .questionTestFieldTextController
-                                                            .text,
-                                                      );
-
-                                                      _model.addToChatHistory(
-                                                          ContentStruct(
-                                                        type: 'user',
-                                                        text: TextStruct(
-                                                          value: _model
-                                                              .questionTestFieldTextController
-                                                              .text,
-                                                        ),
-                                                      ));
-                                                      safeSetState(() {});
-                                                      if ((_model
-                                                              .threadMessageCreation
-                                                              ?.succeeded ??
-                                                          true)) {
-                                                        _model.assistantrun =
-                                                            await OpenAIChatGPTGroup
-                                                                .runCall
-                                                                .call(
-                                                          threadId: valueOrDefault(
-                                                              currentUserDocument
-                                                                  ?.threadID,
-                                                              ''),
-                                                          assistantId:
-                                                              FFAppConstants
-                                                                  .assistantId,
-                                                        );
-
-                                                        if ((_model.assistantrun
-                                                                ?.succeeded ??
-                                                            true)) {
-                                                          while (
-                                                              _model.status ==
-                                                                  'queued') {
-                                                            _model.assistantStatus =
-                                                                await OpenAIChatGPTGroup
-                                                                    .retrieverunCall
-                                                                    .call(
-                                                              threadId: valueOrDefault(
-                                                                  currentUserDocument
-                                                                      ?.threadID,
-                                                                  ''),
-                                                            );
-
-                                                            if ((_model
-                                                                    .assistantStatus
-                                                                    ?.succeeded ??
-                                                                true)) {
-                                                              if (OpenAIChatGPTGroup
-                                                                      .retrieverunCall
-                                                                      .status(
-                                                                    (_model.assistantStatus
-                                                                            ?.jsonBody ??
-                                                                        ''),
-                                                                  ) !=
-                                                                  OpenAIChatGPTGroup
-                                                                      .retrieverunCall
-                                                                      .status(
-                                                                    (_model.assistantStatus
-                                                                            ?.jsonBody ??
-                                                                        ''),
-                                                                  )) {
-                                                                _model.chatMessagesList =
-                                                                    await OpenAIChatGPTGroup
-                                                                        .messagesCall
-                                                                        .call(
-                                                                  threadId: valueOrDefault(
-                                                                      currentUserDocument
-                                                                          ?.threadID,
-                                                                      ''),
-                                                                );
-
-                                                                if ((_model
-                                                                        .chatMessagesList
-                                                                        ?.succeeded ??
-                                                                    true)) {
-                                                                  _model.addToChatHistory(ContentStruct.maybeFromMap(
-                                                                      OpenAIChatGPTGroup
-                                                                          .messagesCall
-                                                                          .data(
-                                                                    (_model.chatMessagesList
-                                                                            ?.jsonBody ??
-                                                                        ''),
-                                                                  ))!);
-                                                                  _model.status =
-                                                                      'completed';
-                                                                  safeSetState(
-                                                                      () {});
-                                                                }
-                                                              }
-                                                            }
-                                                          }
-                                                          _model.status =
-                                                              'queued';
-                                                          safeSetState(() {});
-                                                        }
-                                                      }
-                                                    }
-
-                                                    safeSetState(() {});
-                                                  },
+                                                  onPressed: _sendQuestion,
                                                 ),
                                               ),
                                             ),

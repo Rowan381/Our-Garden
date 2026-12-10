@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Navigation buttons component for Ask Sage and Messages
+/// Ask Sage & Messages as two soft tiles side by side.
 class NavigationButtons extends StatelessWidget {
   final VoidCallback onAskSageTap;
   final VoidCallback onMessagesTap;
@@ -15,100 +15,83 @@ class NavigationButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: AlignmentDirectional(0.0, -0.62),
-      child: Container(
-        width: 359.0,
-        height: 140.0,
-        decoration: BoxDecoration(
-          color: FlutterFlowTheme.of(context).secondaryBackground,
-        ),
-        child: Align(
-          alignment: AlignmentDirectional(0.0, 0.0),
-          child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _buildNavigationCard(
-                  context: context,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 461.0),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 8.0),
+          child: Row(
+            children: [
+              Expanded(
+                child: _NavTile(
                   title: 'Ask Sage',
-                  icon: Icons
-                      .psychology, // Using a built-in icon instead of FFIcons
-                  color: Color(0xFF57A773),
+                  subtitle: 'Plant questions',
+                  icon: Icons.psychology_outlined,
                   onTap: onAskSageTap,
                 ),
-                _buildNavigationCard(
-                  context: context,
+              ),
+              const SizedBox(width: 12.0),
+              Expanded(
+                child: _NavTile(
                   title: 'Messages',
+                  subtitle: 'Chats & trades',
                   icon: Icons.chat_bubble_outline_rounded,
-                  color: Color(0xFF157145),
                   onTap: onMessagesTap,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildNavigationCard({
-    required BuildContext context,
-    required String title,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(1.0, 0.0, 1.0, 0.0),
+class _NavTile extends StatelessWidget {
+  const _NavTile({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final blue = theme.secondary;
+
+    return Material(
+      color: blue.withOpacity(0.10),
+      borderRadius: BorderRadius.circular(16.0),
       child: InkWell(
-        splashColor: Colors.transparent,
-        focusColor: Colors.transparent,
-        hoverColor: Colors.transparent,
-        highlightColor: Colors.transparent,
         onTap: onTap,
-        child: Container(
-          width: 165.0,
-          height: 125.0,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(24.0),
-            border: Border.all(
-              color: color,
-              width: 2.0,
-            ),
-          ),
+        borderRadius: BorderRadius.circular(16.0),
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                icon,
-                color: Colors.white,
-                size: title == 'Ask Sage' ? 60.0 : 70.0,
+              Icon(icon, size: 28.0, color: blue),
+              const SizedBox(height: 12.0),
+              Text(
+                title,
+                style: GoogleFonts.inter(
+                  fontSize: 16.0,
+                  fontWeight: FontWeight.w600,
+                  color: theme.primaryText,
+                ),
               ),
-              Align(
-                alignment: AlignmentDirectional(0.0, -1.0),
-                child: Padding(
-                  padding: EdgeInsetsDirectional.fromSTEB(0.0, 5.0, 0.0, 0.0),
-                  child: Text(
-                    title,
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(
-                          font: GoogleFonts.readexPro(
-                            fontWeight: FlutterFlowTheme.of(context)
-                                .bodyMedium
-                                .fontWeight,
-                            fontStyle: FlutterFlowTheme.of(context)
-                                .bodyMedium
-                                .fontStyle,
-                          ),
-                          color: Colors.white,
-                          fontSize: 24.0,
-                          letterSpacing: 0.0,
-                        ),
-                  ),
+              const SizedBox(height: 2.0),
+              Text(
+                subtitle,
+                style: GoogleFonts.inter(
+                  fontSize: 13.0,
+                  color: theme.secondaryText,
                 ),
               ),
             ],

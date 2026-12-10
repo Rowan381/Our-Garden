@@ -1,6 +1,6 @@
 import '/auth/firebase_auth/auth_util.dart';
-import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
+import '/backend/marketplace/order_payments.dart';
 import '/backend/push_notifications/push_notifications_util.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -101,18 +101,12 @@ class _Chat2DetailsCartWidgetState extends State<Chat2DetailsCartWidget> {
             await UsersRecord.getDocumentOnce(_model.pendingOrder!.seller!);
         if (_model.pendingOrder?.stripeSessionID != null &&
             _model.pendingOrder?.stripeSessionID != '') {
-          _model.retrievedSessionLoad =
-              await StripeGroup.retrieveSessionCall.call(
-            sessionID: _model.pendingOrder?.stripeSessionID,
-          );
+          // The server checks the payment with Stripe and marks the order
+          // paid; the app can no longer write `buyerPaid` itself.
+          final paymentStatus =
+              await confirmOrderPayment(_model.pendingOrder!.reference);
 
-          if (StripeGroup.retrieveSessionCall.paymentStatus(
-                (_model.retrievedSessionLoad?.jsonBody ?? ''),
-              ) ==
-              'paid') {
-            await _model.pendingOrder!.reference.update(createOrdersRecordData(
-              buyerPaid: true,
-            ));
+          if (paymentStatus.paid) {
             _model.pendingOrderChat = await queryChatsRecordOnce(
               queryBuilder: (chatsRecord) => chatsRecord
                   .where(
@@ -161,28 +155,17 @@ class _Chat2DetailsCartWidgetState extends State<Chat2DetailsCartWidget> {
             ) ??
             false;
         if (confirmDialogResponse) {
-          _model.paymentResult = await StripeGroup.sessionsCall.call(
-            connectedAcct: _model.sellerAccountLoad?.stripeAccountID,
-            cancelURL: _model.linkToApp,
-            successURL: _model.linkToApp,
-            currency: 'usd',
-            productName: 'Homegrown Produce',
-            pricePerUnit: (_model.pendingOrder!.totalPrice * 100).toInt(),
-            quantity: 1,
-            stripeFee: 30 +
-                (0.034 * ((_model.pendingOrder!.totalPrice * 100).toInt()))
-                    .toInt(),
+          // The server prices the checkout from the order document and
+          // records the session on the order; the app only opens the page.
+          final checkout = await createOrderCheckout(
+            _model.pendingOrder!.reference,
+            returnUrl: _model.linkToApp,
           );
 
-          if ((_model.paymentResult?.succeeded ?? true)) {
-            await _model.pendingOrder!.reference.update(createOrdersRecordData(
-              stripeSessionID: StripeGroup.sessionsCall.id(
-                (_model.paymentResult?.jsonBody ?? ''),
-              ),
-            ));
-            await launchURL(StripeGroup.sessionsCall.url(
-              (_model.paymentResult?.jsonBody ?? ''),
-            )!);
+          if (checkout.alreadyPaid) {
+            return;
+          } else if (checkout.succeeded) {
+            await launchURL(checkout.url!);
           } else {
             await launchURL(
                 'editing://editing.com${GoRouterState.of(context).uri.toString()}');

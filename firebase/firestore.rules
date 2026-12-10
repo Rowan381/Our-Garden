@@ -1,171 +1,325 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow authenticated users to read and write their own data
+    // =====================================================================
+    // Helpers
+    //
+    // Ownership fields on marketplace/chat documents are DocumentReferences
+    // into /users, so we compare them to the caller's own user path.
+    // Anything not matched by a block below is denied (Firestore default).
+    // Cloud Functions use the Admin SDK and are not subject to these rules.
+    // =====================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function myRef() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function isMe(ref) {
+      return isSignedIn() && ref == myRef();
+    }
+
+    // The owner fields on garden-side documents are plain uid strings.
+    function isMyUid(uid) {
+      return isSignedIn() && uid == request.auth.uid;
+    }
+
+    function fieldUnchanged(field) {
+      return request.resource.data.get(field, null) == resource.data.get(field, null);
+    }
+
+    // Fields this update adds, removes or changes.
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // Inventory can never be written below zero. Evaluated on the document
+    // as it would look after the write, so it also catches blind increments.
+    function unitsNonNegative(data) {
+      return data.get('units', 0) >= 0;
+    }
+
+    function priceNonNegative(data) {
+      return data.get('price', 0) >= 0;
+    }
+
+    // =====================================================================
+    // Users
+    //
+    // Profiles are readable by signed-in users (buyers need to see sellers).
+    // Only the owner can write their profile, and nobody can hand themselves
+    // likes or sales: `likes` / `likesUsers` only move through the "like"
+    // rule below and `tsold` is server-only.
+    // =====================================================================
+    function isLikeOfThisUser() {
+      return isSignedIn()
+        && changedKeys().hasOnly(['likes', 'likesUsers'])
+        && !(myRef() in resource.data.get('likesUsers', []))
+        && request.resource.data.likesUsers.toSet()
+          == resource.data.get('likesUsers', []).toSet().union([myRef()].toSet())
+        && request.resource.data.likes == resource.data.get('likes', 0) + 1;
+    }
+
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if isSignedIn();
+      allow create: if isMyUid(userId)
+        && request.resource.data.get('likes', 0) == 0
+        && request.resource.data.get('likesUsers', []).size() == 0
+        && request.resource.data.get('tsold', 0) == 0;
+      allow update: if (isMyUid(userId)
+          && fieldUnchanged('likes')
+          && fieldUnchanged('likesUsers')
+          && fieldUnchanged('tsold'))
+        || isLikeOfThisUser();
+      allow delete: if isMyUid(userId);
+
+      match /engaged_with/{document} {
+        allow read, write: if isMyUid(userId);
+      }
+      // /users/{uid}/fcm_tokens is written by the addFcmToken Cloud Function
+      // only, so it has no client rule on purpose.
     }
 
-    // Allow authenticated users to read and write to their gardens
-    match /gardens/{document} {
-      allow read, write: if request.auth != null;
-    }
-
-    match /orders/{document} {
-      allow create: if true;
+    // =====================================================================
+    // Marketplace: listings
+    //
+    // Publicly browsable, but only the seller who owns a listing may create,
+    // change or remove it; stock and price can never go negative. The
+    // approval transaction decrements units as the seller.
+    // =====================================================================
+    match /product/{document} {
       allow read: if true;
-      allow write: if false;
-      allow delete: if false;
+      allow create: if isMe(request.resource.data.seller)
+        && unitsNonNegative(request.resource.data)
+        && priceNonNegative(request.resource.data);
+      allow update: if isMe(resource.data.seller)
+        && fieldUnchanged('seller')
+        && unitsNonNegative(request.resource.data)
+        && priceNonNegative(request.resource.data);
+      allow delete: if isMe(resource.data.seller);
     }
 
-    match /AIsavedChats/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
-    }
-
-    match /chats2/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
-    }
-
+    // =====================================================================
+    // Marketplace: pending baskets (a buyer's purchase request to one seller)
+    //
+    // Only the buyer creates it, and never against themselves. Buyer and
+    // seller can both read, edit quantities and delete it (buyer = cancel,
+    // seller = approve). Nobody can reassign it.
+    // =====================================================================
     match /pendingBasket/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
+      // `get` tolerates a missing document (resource == null) so the approval
+      // transaction can re-read a basket that was just consumed and see
+      // "does not exist" instead of a rules error. Ids are random, so this
+      // reveals nothing. Lists still require the caller to be a party.
+      allow get: if isSignedIn()
+        && (resource == null
+          || isMe(resource.data.buyerRef)
+          || isMe(resource.data.sellerRef));
+      allow list: if isMe(resource.data.buyerRef) || isMe(resource.data.sellerRef);
+      allow create: if isMe(request.resource.data.buyerRef)
+        && request.resource.data.sellerRef is path
+        && request.resource.data.sellerRef != myRef();
+      allow update: if (isMe(resource.data.buyerRef) || isMe(resource.data.sellerRef))
+        && fieldUnchanged('buyerRef')
+        && fieldUnchanged('sellerRef');
+      allow delete: if isMe(resource.data.buyerRef) || isMe(resource.data.sellerRef);
+    }
+
+    // =====================================================================
+    // Marketplace: orders
+    //
+    // An order can only come out of an approved request. The order's id is
+    // the id of the pending basket it was approved from, and the rule checks
+    // that this basket really exists, really is between these two people,
+    // and is deleted by the same transaction (so it can be approved once).
+    // See lib/backend/marketplace/approve_request.dart.
+    //
+    // Money fields are frozen once the order exists. `buyerPaid` and
+    // `stripeSessionID` are written only by the Cloud Functions in
+    // firebase/functions/order_payments.js after checking with Stripe, so a
+    // buyer can no longer mark an order paid from their own phone. The
+    // seller may only attach the drop-off photo.
+    // =====================================================================
+    function basketPath(id) {
+      return /databases/$(database)/documents/pendingBasket/$(id);
+    }
+
+    match /orders/{orderId} {
+      allow read: if isMe(resource.data.buyer) || isMe(resource.data.seller);
+      allow create: if isMe(request.resource.data.seller)
+        && request.resource.data.buyer is path
+        && request.resource.data.buyer != myRef()
+        && request.resource.data.buyerPaid == false
+        && request.resource.data.get('stripeSessionID', '') == ''
+        && request.resource.data.totalPrice is number
+        && request.resource.data.totalPrice >= 0
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && exists(basketPath(orderId))
+        && get(basketPath(orderId)).data.sellerRef == myRef()
+        && get(basketPath(orderId)).data.buyerRef == request.resource.data.buyer
+        && !existsAfter(basketPath(orderId));
+      allow update: if isMe(resource.data.seller)
+        && changedKeys().hasOnly(['fulfillImage']);
       allow delete: if false;
     }
 
-    match /commonPlants/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
-    }
-
+    // =====================================================================
+    // Reviews
+    //
+    // Signed-in users can read reviews. You can only post a review as
+    // yourself, about someone else, and only its author can edit or remove
+    // it (without changing who wrote it or who it is about).
+    // =====================================================================
     match /reviews/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
+      allow read: if isSignedIn();
+      allow create: if isMe(request.resource.data.buyer)
+        && request.resource.data.userRef is path
+        && request.resource.data.userRef != myRef()
+        && request.resource.data.get('reviewText', '') is string
+        && request.resource.data.get('reviewText', '').size() <= 2000;
+      allow update: if isMe(resource.data.buyer)
+        && fieldUnchanged('buyer')
+        && fieldUnchanged('userRef')
+        && request.resource.data.get('reviewText', '').size() <= 2000;
+      allow delete: if isMe(resource.data.buyer);
     }
 
-    match /users/{parent}/engaged_with/{document} {
-      allow create: if request.auth.uid == parent;
-      allow read: if request.auth.uid == parent;
-      allow write: if request.auth.uid == parent;
-      allow delete: if request.auth.uid == parent;
+    // =====================================================================
+    // Chats and messages: private to the people in the conversation.
+    //
+    // A chat lists its members in `users` (and `user_a` / `user_b` for
+    // one-to-one chats). List queries must therefore filter on one of those
+    // fields with the caller's own reference.
+    // =====================================================================
+    function isChatMember(chat) {
+      return isSignedIn()
+        && (myRef() in chat.users
+          || chat.user_a == myRef()
+          || chat.user_b == myRef());
     }
 
-    match /customSpecies/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
-    }
+    match /chats/{chatId} {
+      allow read: if isChatMember(resource.data);
+      allow create: if isSignedIn() && myRef() in request.resource.data.users;
+      // A member can update the chat (last message, seen-by, invite people)
+      // but cannot write themselves out and someone else's chat in.
+      allow update: if isChatMember(resource.data)
+        && isChatMember(request.resource.data);
+      allow delete: if isChatMember(resource.data);
 
-    match /filters/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
-    }
-
-    match /chats/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
-    }
-
-    match /plants/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
+      // Legacy sub-collection, kept private to the chat's members.
+      match /chats_messages/{document} {
+        allow read, create: if isChatMember(
+          get(/databases/$(database)/documents/chats/$(chatId)).data);
+      }
     }
 
     match /chat_messages/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
+      allow read: if isSignedIn() && isChatMember(get(resource.data.chat).data);
+      allow create: if isMe(request.resource.data.user)
+        && isChatMember(get(request.resource.data.chat).data);
+      allow update: if isMe(resource.data.user)
+        && fieldUnchanged('user')
+        && fieldUnchanged('chat');
+      allow delete: if isMe(resource.data.user);
+    }
+
+    match /chats2/{document} {
+      allow read: if isChatMember(resource.data);
+      allow create: if isSignedIn() && myRef() in request.resource.data.users;
+      allow update: if isChatMember(resource.data)
+        && isChatMember(request.resource.data);
       allow delete: if false;
     }
 
-    match /notificationSettings/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
+    // =====================================================================
+    // Gardens, plants and tasks: any signed-in user can read; only the
+    // owner (the uid stored on the document) can create, change or delete.
+    // =====================================================================
+    match /gardens/{document} {
+      allow read: if isSignedIn();
+      allow create: if isMyUid(request.resource.data.uid);
+      allow update: if isMyUid(resource.data.uid) && fieldUnchanged('uid');
+      allow delete: if isMyUid(resource.data.uid);
     }
 
     match /gardenTasks/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
+      allow read: if isSignedIn();
+      allow create: if isMyUid(request.resource.data.uid);
+      allow update: if isMyUid(resource.data.uid) && fieldUnchanged('uid');
+      allow delete: if isMyUid(resource.data.uid);
     }
 
-    match /product/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
-    }
-
-    match /AIsuggestedQs/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
-    }
-
-    match /commonPlantsQuery/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
-    }
-
-    match /chats/{parent}/chats_messages/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
-    }
-
-    match /{path=**}/chats_messages/{document} {
-      allow read: if true;
-    }
-
-
-    match /gardens/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
-      allow delete: if false;
+    match /plants/{document} {
+      allow read: if isSignedIn();
+      allow create: if isMyUid(request.resource.data.userCreatorID);
+      allow update: if isMyUid(resource.data.userCreatorID)
+        && fieldUnchanged('userCreatorID');
+      allow delete: if isMyUid(resource.data.userCreatorID);
     }
 
     match /plantTasks/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if false;
+      allow read: if isSignedIn();
+      allow create: if isMyUid(request.resource.data.userCreatorID);
+      allow update: if isMyUid(resource.data.userCreatorID)
+        && fieldUnchanged('userCreatorID');
+      allow delete: if isMyUid(resource.data.userCreatorID);
+    }
+
+    match /customSpecies/{document} {
+      allow read: if isSignedIn();
+      allow create: if isMyUid(request.resource.data.uid);
+      allow update, delete: if isMyUid(resource.data.uid);
+    }
+
+    // =====================================================================
+    // AI assistant: saved chats are private to their owner.
+    // =====================================================================
+    match /AIsavedChats/{document} {
+      allow read, delete: if isMe(resource.data.user);
+      allow create: if isMe(request.resource.data.user);
+      allow update: if isMe(resource.data.user) && fieldUnchanged('user');
+    }
+
+    match /commonPlantsQuery/{document} {
+      allow create: if isMyUid(request.resource.data.user);
+      allow read: if isMyUid(resource.data.user);
+    }
+
+    // Notification preferences have no owner field on the document (the
+    // owner's /users doc points at it), so the best the rules can do today
+    // is require sign-in.
+    match /notificationSettings/{document} {
+      allow read, create, update: if isSignedIn();
       allow delete: if false;
     }
 
-    match /users/{document} {
-      allow create: if request.auth.uid == document;
-      allow read: if request.auth.uid == document;
-      allow write: if request.auth.uid == document;
-      allow delete: if request.auth.uid == document;
+    // =====================================================================
+    // Reference data: read-only for signed-in users, edited from the console.
+    // =====================================================================
+    match /commonPlants/{document} {
+      allow read: if isSignedIn();
     }
 
+    match /filters/{document} {
+      allow read: if isSignedIn();
+    }
+
+    match /AIsuggestedQs/{document} {
+      allow read: if isSignedIn();
+    }
+
+    // =====================================================================
+    // Push notifications: a user can queue one only as themselves; the
+    // Cloud Function sends it. Nobody can read or edit the queue.
+    // =====================================================================
     match /ff_user_push_notifications/{id} {
       allow read, update, delete: if false;
-      allow create: if /databases/$(database)/documents/users/$(request.auth.uid) == request.resource.data.sender;
+      allow create: if isSignedIn()
+        && request.resource.data.sender == myRef();
     }
   }
 }

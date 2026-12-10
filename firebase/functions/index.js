@@ -283,18 +283,22 @@ function getCharForIndex(charIdx) {
 const stripeModule = require("stripe");
 
 // Credentials
-const kStripeProdSecretKey =
-  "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";
-const kStripeTestSecretKey =
-  "sk_test_51Lz7OPKAy9sMCZXLKZQ7NYCJBss3CCSxc20zGXOl6IsaQB3UbcYN4dBSsK50aTm40bcm3ncnppeOJuW79GipeCx500K8EpmHvl";
+// Secret keys are NOT stored in source. They are injected at runtime from
+// Google Secret Manager (see firebase/functions/README.md).
+const kStripeSecrets = ["STRIPE_SECRET_KEY", "STRIPE_TEST_SECRET_KEY"];
+const kApiSecrets = ["STRIPE_SECRET_KEY", "OPENAI_API_KEY"];
+const kStripeProdSecretKey = () => process.env.STRIPE_SECRET_KEY;
+const kStripeTestSecretKey = () => process.env.STRIPE_TEST_SECRET_KEY;
 
 const secretKey = (isProd) =>
-  isProd ? kStripeProdSecretKey : kStripeTestSecretKey;
+  isProd ? kStripeProdSecretKey() : kStripeTestSecretKey();
 
 /**
  *
  */
-exports.initStripePayment = functions.https.onCall(async (data, context) => {
+exports.initStripePayment = functions
+  .runWith({ secrets: kStripeSecrets })
+  .https.onCall(async (data, context) => {
   if (!context.auth) {
     return "Unauthenticated calls are not allowed.";
   }
@@ -304,7 +308,9 @@ exports.initStripePayment = functions.https.onCall(async (data, context) => {
 /**
  *
  */
-exports.initStripeTestPayment = functions.https.onCall(
+exports.initStripeTestPayment = functions
+  .runWith({ secrets: kStripeSecrets })
+  .https.onCall(
   async (data, context) => {
     if (!context.auth) {
       return "Unauthenticated calls are not allowed.";
@@ -363,6 +369,26 @@ function userFacingMessage(error) {
     ? error.message
     : "An error occurred, developers have been alerted";
 }
+// Marketplace order payments: the amount comes from the order document and
+// only the server can mark an order paid. See order_payments.js.
+const orderPayments = require("./order_payments").makeOrderPaymentHandlers({
+  firestore,
+  getStripe: () =>
+    new stripeModule.Stripe(kStripeProdSecretKey(), {
+      apiVersion: "2020-08-27",
+    }),
+  HttpsError: functions.https.HttpsError,
+  serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+});
+
+exports.createOrderCheckoutSession = functions
+  .runWith({ secrets: kStripeSecrets })
+  .https.onCall(orderPayments.createOrderCheckoutSession);
+
+exports.confirmOrderPayment = functions
+  .runWith({ secrets: kStripeSecrets })
+  .https.onCall(orderPayments.confirmOrderPayment);
+
 const apiManager = require("./api_manager");
 const { onRequest } = require("firebase-functions/v2/https");
 const { setGlobalOptions } = require("firebase-functions/v2");
@@ -371,7 +397,7 @@ const { pipeline } = require("node:stream/promises");
 setGlobalOptions({ region: "us-central1" });
 
 exports.ffPrivateApiCall = functions
-  .runWith({ minInstances: 1, timeoutSeconds: 120 })
+  .runWith({ minInstances: 1, timeoutSeconds: 120, secrets: kApiSecrets })
   .https.onCall(async (data, context) => {
     try {
       console.log(`Making API call for ${data["callName"]}`);
@@ -407,7 +433,7 @@ async function verifyAuthHeader(request) {
 }
 
 exports.ffPrivateApiCallV2 = onRequest(
-  { cors: true, minInstances: 1, timeoutSeconds: 120 },
+  { cors: true, minInstances: 1, timeoutSeconds: 120, secrets: kApiSecrets },
   async (req, res) => {
     try {
       const context = {

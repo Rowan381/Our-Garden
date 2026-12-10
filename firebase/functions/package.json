@@ -27,7 +27,8 @@
     "shell": "firebase -P  functions:shell",
     "start": "npm run shell",
     "logs": "firebase -P  functions:log",
-    "compile": "cp ../../tsconfig.template.json ./tsconfig-compile.json && tsc --project tsconfig-compile.json"
+    "compile": "cp ../../tsconfig.template.json ./tsconfig-compile.json && tsc --project tsconfig-compile.json",
+    "test": "node --test test/"
   },
   "engines": {
     "node": "20"

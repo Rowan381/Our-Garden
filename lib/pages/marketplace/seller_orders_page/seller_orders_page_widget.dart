@@ -330,12 +330,20 @@ class _SellerOrdersPageWidgetState extends State<SellerOrdersPageWidget>
                                                   List<ChatsRecord>>(
                                                 stream: queryChatsRecord(
                                                   queryBuilder: (chatsRecord) =>
-                                                      chatsRecord.where(
-                                                    'pendingBasket',
-                                                    isEqualTo:
-                                                        listViewPendingBasketRecord
-                                                            .reference,
-                                                  ),
+                                                      chatsRecord
+                                                          .where(
+                                                            'pendingBasket',
+                                                            isEqualTo:
+                                                                listViewPendingBasketRecord
+                                                                    .reference,
+                                                          )
+                                                          // Chats are private: the rules only
+                                                          // answer queries scoped to the caller.
+                                                          .where(
+                                                            'users',
+                                                            arrayContains:
+                                                                currentUserReference,
+                                                          ),
                                                   singleRecord: true,
                                                 ),
                                                 builder: (context, snapshot) {

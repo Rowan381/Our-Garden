@@ -26,6 +26,7 @@ migrate_working_dir/
 # Flutter/Dart/Pub related
 **/doc/api/
 **/ios/Flutter/.last_build_id
+**/ios/Flutter/ephemeral/
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
@@ -43,3 +44,13 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Firestore rules tests (firebase/test)
+firebase/test/node_modules/
+firebase/test/firebase-debug.log
+firebase/test/firestore-debug.log
+firebase/test/ui-debug.log
+
+# Cloud Functions local secrets
+firebase/functions/.secret.local
+firebase/functions/.env*

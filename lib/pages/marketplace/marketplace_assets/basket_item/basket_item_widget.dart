@@ -1,5 +1,6 @@
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
+import '/backend/marketplace/approve_request.dart';
 import '/backend/push_notifications/push_notifications_util.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -218,394 +219,229 @@ class _BasketItemWidgetState extends State<BasketItemWidget> {
                                       padding: EdgeInsetsDirectional.fromSTEB(
                                           20.0, 0.0, 0.0, 0.0),
                                       child: FFButtonWidget(
-                                        onPressed: () async {
-                                          _model.orderPBasket =
-                                              await PendingBasketRecord
-                                                  .getDocumentOnce(
-                                                      widget.pendingBasketRef!);
-                                          _model.orderBasketItems = _model
-                                              .orderPBasket!.basketItems
-                                              .toList()
-                                              .cast<BasketItemStruct>();
-                                          _model.loadIndex = 0;
-                                          while (_model.loadIndex <
-                                              widget.basketItems!.length) {
-                                            _model.productCheck1 =
-                                                await ProductRecord
-                                                    .getDocumentOnce((widget
-                                                            .basketItems!
-                                                            .elementAtOrNull(
-                                                                _model
-                                                                    .loadIndex))!
-                                                        .productRef!);
-                                            if ((_model.productCheck1 !=
-                                                        null) &&
-                                                    ((widget.basketItems!
-                                                                .elementAtOrNull(
-                                                                    _model
-                                                                        .loadIndex))!
-                                                            .quantity <=
-                                                        _model.productCheck1!
-                                                            .units)
-                                                ? true
-                                                : false) {
-                                              _model.addToNewBasket(
-                                                  BasketItemStruct(
-                                                productRef: _model
-                                                    .productCheck1?.reference,
-                                                quantity: (widget.basketItems
-                                                        ?.elementAtOrNull(
-                                                            _model.loadIndex))
-                                                    ?.quantity,
-                                                pricepu:
-                                                    _model.productCheck1?.price,
-                                              ));
-                                              _model.cartTotal = _model
-                                                      .cartTotal +
-                                                  ((widget.basketItems!
-                                                              .elementAtOrNull(
-                                                                  _model
-                                                                      .loadIndex))!
-                                                          .quantity *
-                                                      _model.productCheck1!
-                                                          .price);
-                                            } else if (_model.productCheck1 !=
-                                                null) {
-                                              _model.addToNewBasket(
-                                                  BasketItemStruct(
-                                                productRef: _model
-                                                    .productCheck1?.reference,
-                                                quantity:
-                                                    _model.productCheck1?.units,
-                                                pricepu:
-                                                    _model.productCheck1?.price,
-                                              ));
-                                              _model.cartTotal = _model
-                                                      .cartTotal +
-                                                  (_model.productCheck1!.units *
-                                                      _model
-                                                          .productCheck!.price);
-                                            }
+                                        onPressed: _model.approving
+                                            ? null
+                                            : () async {
+                                                // In-flight guard: a double tap or a rebuild while the
+                                                // transaction runs must not start a second approval.
+                                                if (_model.approving) return;
+                                                _model.approving = true;
+                                                safeSetState(() {});
 
-                                            _model.loadIndex =
-                                                _model.loadIndex + 1;
-                                          }
+                                                final ApproveRequestResult approval;
+                                                try {
+                                                  // Clamps quantities to stock, writes units/psold, creates
+                                                  // the order and deletes the basket in ONE transaction.
+                                                  approval = await approvePendingBasket(
+                                                    firestore: FirebaseFirestore.instance,
+                                                    pendingBasketRef: widget.pendingBasketRef!,
+                                                    approverRef: currentUserReference!,
+                                                  );
+                                                } on ApproveRequestException catch (e) {
+                                                  _model.approving = false;
+                                                  safeSetState(() {});
+                                                  if (mounted) {
+                                                    ScaffoldMessenger.of(context).showSnackBar(
+                                                      SnackBar(content: Text(e.message)),
+                                                    );
+                                                  }
+                                                  return;
+                                                } catch (e) {
+                                                  _model.approving = false;
+                                                  safeSetState(() {});
+                                                  if (mounted) {
+                                                    ScaffoldMessenger.of(context).showSnackBar(
+                                                      SnackBar(
+                                                          content: Text('Could not approve request: $e')),
+                                                    );
+                                                  }
+                                                  return;
+                                                }
 
-                                          await widget.pendingBasketRef!
-                                              .update({
-                                            ...mapToFirestore(
-                                              {
-                                                'basketItems':
-                                                    getBasketItemListFirestoreData(
-                                                  _model.newBasket,
-                                                ),
-                                              },
-                                            ),
-                                          });
-                                          _model.newBasket = [];
-                                          safeSetState(() {});
+                                                // Inventory and the order are committed. Everything below is
+                                                // bookkeeping that must not undo or duplicate that work: link
+                                                // the chat to an archived snapshot of the listing, clear the
+                                                // chat's pending-basket link, then notify the buyer.
+                                                try {
+                                                  _model.orderChat = await queryChatsRecordOnce(
+                                                    // Chats are private: the rules only answer
+                                                    // queries scoped to the caller.
+                                                    queryBuilder: (chatsRecord) => chatsRecord
+                                                        .where(
+                                                          'pendingBasket',
+                                                          isEqualTo: widget.pendingBasketRef,
+                                                        )
+                                                        .where(
+                                                          'users',
+                                                          arrayContains: currentUserReference,
+                                                        ),
+                                                    singleRecord: true,
+                                                  ).then((s) => s.firstOrNull);
+                                                  if (_model.orderChat?.productRef != null) {
+                                                    _model.productToArchive =
+                                                        await ProductRecord.getDocumentOnce(
+                                                            _model.orderChat!.productRef!);
 
-                                          var ordersRecordReference =
-                                              OrdersRecord.collection.doc();
-                                          await ordersRecordReference
-                                              .set(createOrdersRecordData(
-                                            buyer: columnPendingBasketRecord
-                                                .buyerRef,
-                                            seller: columnPendingBasketRecord
-                                                .sellerRef,
-                                            totalPrice: 0.0,
-                                          ));
-                                          _model.orderIP =
-                                              OrdersRecord.getDocumentFromData(
-                                                  createOrdersRecordData(
-                                                    buyer:
-                                                        columnPendingBasketRecord
-                                                            .buyerRef,
-                                                    seller:
-                                                        columnPendingBasketRecord
-                                                            .sellerRef,
-                                                    totalPrice: 0.0,
-                                                  ),
-                                                  ordersRecordReference);
-                                          _model.orderIndex = 0;
-                                          _model.orderChat =
-                                              await queryChatsRecordOnce(
-                                            queryBuilder: (chatsRecord) =>
-                                                chatsRecord.where(
-                                              'pendingBasket',
-                                              isEqualTo:
-                                                  widget.pendingBasketRef,
-                                            ),
-                                            singleRecord: true,
-                                          ).then((s) => s.firstOrNull);
-                                          _model.productToArchive =
-                                              await ProductRecord
-                                                  .getDocumentOnce(_model
-                                                      .orderChat!.productRef!);
+                                                  var productRecordReference3 =
+                                                      ProductRecord.collection.doc();
+                                                  await productRecordReference3.set({
+                                                    ...createProductRecordData(
+                                                      description: _model
+                                                          .productToArchive
+                                                          ?.description,
+                                                      price: _model
+                                                          .productToArchive?.price,
+                                                      createdAt: _model
+                                                          .productToArchive?.createdAt,
+                                                      modifiedAt: _model
+                                                          .productToArchive?.modifiedAt,
+                                                      id: _model.productToArchive?.id,
+                                                      seller: _model
+                                                          .productToArchive?.seller,
+                                                      image: _model
+                                                          .productToArchive?.image,
+                                                      units: _model
+                                                          .productToArchive?.units,
+                                                      forSale: _model
+                                                          .productToArchive?.forSale,
+                                                      title: _model
+                                                          .productToArchive?.title,
+                                                      sellerName: '',
+                                                      unitType: _model
+                                                          .productToArchive?.unitType,
+                                                      produceType: _model
+                                                          .productToArchive
+                                                          ?.produceType,
+                                                      gardenType: _model
+                                                          .productToArchive?.gardenType,
+                                                      location: _model
+                                                          .productToArchive?.location,
+                                                      sellerImage: _model
+                                                          .productToArchive
+                                                          ?.sellerImage,
+                                                      locationCity: _model
+                                                          .productToArchive
+                                                          ?.locationCity,
+                                                      isArchived: true,
+                                                      psold: _model
+                                                          .productToArchive?.psold,
+                                                      itemForm: _model
+                                                          .productToArchive?.itemForm,
+                                                      tempCondition: _model
+                                                          .productToArchive
+                                                          ?.tempCondition,
+                                                    ),
+                                                    ...mapToFirestore(
+                                                      {
+                                                        'listingFilters': _model
+                                                            .productToArchive
+                                                            ?.listingFilters,
+                                                      },
+                                                    ),
+                                                  });
+                                                  _model.archivedProduct = ProductRecord
+                                                      .getDocumentFromData({
+                                                    ...createProductRecordData(
+                                                      description: _model
+                                                          .productToArchive
+                                                          ?.description,
+                                                      price: _model
+                                                          .productToArchive?.price,
+                                                      createdAt: _model
+                                                          .productToArchive?.createdAt,
+                                                      modifiedAt: _model
+                                                          .productToArchive?.modifiedAt,
+                                                      id: _model.productToArchive?.id,
+                                                      seller: _model
+                                                          .productToArchive?.seller,
+                                                      image: _model
+                                                          .productToArchive?.image,
+                                                      units: _model
+                                                          .productToArchive?.units,
+                                                      forSale: _model
+                                                          .productToArchive?.forSale,
+                                                      title: _model
+                                                          .productToArchive?.title,
+                                                      sellerName: '',
+                                                      unitType: _model
+                                                          .productToArchive?.unitType,
+                                                      produceType: _model
+                                                          .productToArchive
+                                                          ?.produceType,
+                                                      gardenType: _model
+                                                          .productToArchive?.gardenType,
+                                                      location: _model
+                                                          .productToArchive?.location,
+                                                      sellerImage: _model
+                                                          .productToArchive
+                                                          ?.sellerImage,
+                                                      locationCity: _model
+                                                          .productToArchive
+                                                          ?.locationCity,
+                                                      isArchived: true,
+                                                      psold: _model
+                                                          .productToArchive?.psold,
+                                                      itemForm: _model
+                                                          .productToArchive?.itemForm,
+                                                      tempCondition: _model
+                                                          .productToArchive
+                                                          ?.tempCondition,
+                                                    ),
+                                                    ...mapToFirestore(
+                                                      {
+                                                        'listingFilters': _model
+                                                            .productToArchive
+                                                            ?.listingFilters,
+                                                      },
+                                                    ),
+                                                  }, productRecordReference3);
 
-                                          var productRecordReference3 =
-                                              ProductRecord.collection.doc();
-                                          await productRecordReference3.set({
-                                            ...createProductRecordData(
-                                              description: _model
-                                                  .productToArchive
-                                                  ?.description,
-                                              price: _model
-                                                  .productToArchive?.price,
-                                              createdAt: _model
-                                                  .productToArchive?.createdAt,
-                                              modifiedAt: _model
-                                                  .productToArchive?.modifiedAt,
-                                              id: _model.productToArchive?.id,
-                                              seller: _model
-                                                  .productToArchive?.seller,
-                                              image: _model
-                                                  .productToArchive?.image,
-                                              units: _model
-                                                  .productToArchive?.units,
-                                              forSale: _model
-                                                  .productToArchive?.forSale,
-                                              title: _model
-                                                  .productToArchive?.title,
-                                              sellerName: '',
-                                              unitType: _model
-                                                  .productToArchive?.unitType,
-                                              produceType: _model
-                                                  .productToArchive
-                                                  ?.produceType,
-                                              gardenType: _model
-                                                  .productToArchive?.gardenType,
-                                              location: _model
-                                                  .productToArchive?.location,
-                                              sellerImage: _model
-                                                  .productToArchive
-                                                  ?.sellerImage,
-                                              locationCity: _model
-                                                  .productToArchive
-                                                  ?.locationCity,
-                                              isArchived: true,
-                                              psold: _model
-                                                  .productToArchive?.psold,
-                                              itemForm: _model
-                                                  .productToArchive?.itemForm,
-                                              tempCondition: _model
-                                                  .productToArchive
-                                                  ?.tempCondition,
-                                            ),
-                                            ...mapToFirestore(
-                                              {
-                                                'listingFilters': _model
-                                                    .productToArchive
-                                                    ?.listingFilters,
-                                              },
-                                            ),
-                                          });
-                                          _model.archivedProduct = ProductRecord
-                                              .getDocumentFromData({
-                                            ...createProductRecordData(
-                                              description: _model
-                                                  .productToArchive
-                                                  ?.description,
-                                              price: _model
-                                                  .productToArchive?.price,
-                                              createdAt: _model
-                                                  .productToArchive?.createdAt,
-                                              modifiedAt: _model
-                                                  .productToArchive?.modifiedAt,
-                                              id: _model.productToArchive?.id,
-                                              seller: _model
-                                                  .productToArchive?.seller,
-                                              image: _model
-                                                  .productToArchive?.image,
-                                              units: _model
-                                                  .productToArchive?.units,
-                                              forSale: _model
-                                                  .productToArchive?.forSale,
-                                              title: _model
-                                                  .productToArchive?.title,
-                                              sellerName: '',
-                                              unitType: _model
-                                                  .productToArchive?.unitType,
-                                              produceType: _model
-                                                  .productToArchive
-                                                  ?.produceType,
-                                              gardenType: _model
-                                                  .productToArchive?.gardenType,
-                                              location: _model
-                                                  .productToArchive?.location,
-                                              sellerImage: _model
-                                                  .productToArchive
-                                                  ?.sellerImage,
-                                              locationCity: _model
-                                                  .productToArchive
-                                                  ?.locationCity,
-                                              isArchived: true,
-                                              psold: _model
-                                                  .productToArchive?.psold,
-                                              itemForm: _model
-                                                  .productToArchive?.itemForm,
-                                              tempCondition: _model
-                                                  .productToArchive
-                                                  ?.tempCondition,
-                                            ),
-                                            ...mapToFirestore(
-                                              {
-                                                'listingFilters': _model
-                                                    .productToArchive
-                                                    ?.listingFilters,
-                                              },
-                                            ),
-                                          }, productRecordReference3);
+                                                    await _model.orderChat!.reference.update({
+                                                      ...createChatsRecordData(
+                                                        productRef: _model.archivedProduct?.reference,
+                                                      ),
+                                                      ...mapToFirestore(
+                                                        {'pendingBasket': FieldValue.delete()},
+                                                      ),
+                                                    });
+                                                  } else if (_model.orderChat != null) {
+                                                    await _model.orderChat!.reference.update({
+                                                      ...mapToFirestore(
+                                                        {'pendingBasket': FieldValue.delete()},
+                                                      ),
+                                                    });
+                                                  }
+                                                } catch (e) {
+                                                  debugPrint('Post-approval bookkeeping failed: $e');
+                                                }
 
-                                          await _model.orderChat!.reference
-                                              .update(createChatsRecordData(
-                                            productRef: _model
-                                                .archivedProduct?.reference,
-                                          ));
-                                          while (_model.orderIndex <
-                                              widget.basketItems!.length) {
-                                            _model.currProduct =
-                                                await ProductRecord
-                                                    .getDocumentOnce(_model
-                                                        .orderBasketItems
-                                                        .elementAtOrNull(
-                                                            _model.orderIndex)!
-                                                        .productRef!);
-                                            _model.addToOrderItems(
-                                                OrderItemsStruct(
-                                              quantity: _model.orderBasketItems
-                                                  .elementAtOrNull(
-                                                      _model.orderIndex)
-                                                  ?.quantity,
-                                              totalPrice: _model
-                                                      .orderBasketItems
-                                                      .elementAtOrNull(
-                                                          _model.orderIndex)!
-                                                      .quantity *
-                                                  _model.orderBasketItems
-                                                      .elementAtOrNull(
-                                                          _model.orderIndex)!
-                                                      .pricepu,
-                                              image: _model.currProduct?.image,
-                                              productName:
-                                                  _model.currProduct?.title,
-                                            ));
-                                            _model.orderTotalPrice = _model
-                                                    .orderTotalPrice +
-                                                (_model.orderBasketItems
-                                                        .elementAtOrNull(
-                                                            _model.orderIndex)!
-                                                        .quantity *
-                                                    _model.orderBasketItems
-                                                        .elementAtOrNull(
-                                                            _model.orderIndex)!
-                                                        .pricepu);
-                                            if (_model.orderBasketItems
-                                                    .elementAtOrNull(
-                                                        _model.orderIndex)!
-                                                    .quantity >=
-                                                _model.currProduct!.units) {
-                                              await _model
-                                                  .currProduct!.reference
-                                                  .delete();
-                                            } else {
-                                              if (_model.currProduct?.psold ==
-                                                  null) {
-                                                await _model
-                                                    .currProduct!.reference
-                                                    .update(
-                                                        createProductRecordData(
-                                                  psold: 0,
-                                                ));
-                                              }
-
-                                              await _model
-                                                  .currProduct!.reference
-                                                  .update({
-                                                ...mapToFirestore(
-                                                  {
-                                                    'units': FieldValue
-                                                        .increment(-(_model
-                                                            .orderBasketItems
-                                                            .elementAtOrNull(
-                                                                _model
-                                                                    .orderIndex)!
-                                                            .quantity)),
-                                                    'psold': FieldValue
-                                                        .increment(_model
-                                                            .orderBasketItems
-                                                            .elementAtOrNull(
-                                                                _model
-                                                                    .orderIndex)!
-                                                            .quantity),
+                                                triggerPushNotification(
+                                                  notificationTitle:
+                                                      '${currentUserDisplayName} just approved your produce request!',
+                                                  notificationText: approval.anyPartiallyFilled
+                                                      ? 'Some items were approved for a smaller quantity than requested. It\'s time to pay for your produce and set up a pick-up'
+                                                      : 'It\'s time to pay for your produce and set up a pick-up',
+                                                  notificationImageUrl: currentUserPhoto,
+                                                  notificationSound: 'default',
+                                                  userRefs: [approval.buyerRef],
+                                                  initialPageName: 'chat_2_Details_Cart',
+                                                  parameterData: {
+                                                    'chatDoc': _model.orderChat,
                                                   },
-                                                ),
-                                              });
-                                            }
+                                                );
 
-                                            _model.orderIndex =
-                                                _model.orderIndex + 1;
-                                          }
-
-                                          await _model.orderChat!.reference
-                                              .update({
-                                            ...mapToFirestore(
-                                              {
-                                                'pendingBasket':
-                                                    FieldValue.delete(),
+                                                _model.approving = false;
+                                                if (!mounted) return;
+                                                context.goNamed(
+                                                  SellerOrdersPageWidget.routeName,
+                                                  queryParameters: {
+                                                    'justApproved': serializeParam(
+                                                      true,
+                                                      ParamType.bool,
+                                                    ),
+                                                  }.withoutNulls,
+                                                );
                                               },
-                                            ),
-                                          });
-                                          await widget.pendingBasketRef!
-                                              .delete();
-
-                                          await _model.orderIP!.reference
-                                              .update({
-                                            ...createOrdersRecordData(
-                                              totalPrice:
-                                                  _model.orderTotalPrice,
-                                              buyerPaid: false,
-                                            ),
-                                            ...mapToFirestore(
-                                              {
-                                                'items':
-                                                    getOrderItemsListFirestoreData(
-                                                  _model.orderItems,
-                                                ),
-                                              },
-                                            ),
-                                          });
-                                          triggerPushNotification(
-                                            notificationTitle:
-                                                '${currentUserDisplayName} just approved your produce request!',
-                                            notificationText:
-                                                'It\'s time to pay for your produce and set up a pick-up',
-                                            notificationImageUrl:
-                                                currentUserPhoto,
-                                            notificationSound: 'default',
-                                            userRefs: [
-                                              columnPendingBasketRecord
-                                                  .buyerRef!
-                                            ],
-                                            initialPageName:
-                                                'chat_2_Details_Cart',
-                                            parameterData: {
-                                              'chatDoc': _model.orderChat,
-                                            },
-                                          );
-
-                                          context.goNamed(
-                                            SellerOrdersPageWidget.routeName,
-                                            queryParameters: {
-                                              'justApproved': serializeParam(
-                                                true,
-                                                ParamType.bool,
-                                              ),
-                                            }.withoutNulls,
-                                          );
-
-                                          safeSetState(() {});
-                                        },
                                         text: 'Approve Request',
                                         options: FFButtonOptions(
                                           height: 35.0,
@@ -1321,10 +1157,17 @@ class _BasketItemWidgetState extends State<BasketItemWidget> {
                           var _shouldSetState = false;
                           if (currentUserEmail != '') {
                             _model.existingChat = await queryChatsRecordOnce(
-                              queryBuilder: (chatsRecord) => chatsRecord.where(
-                                'pendingBasket',
-                                isEqualTo: widget.pendingBasketRef,
-                              ),
+                              // Chats are private: the rules only answer
+                              // queries scoped to the caller.
+                              queryBuilder: (chatsRecord) => chatsRecord
+                                  .where(
+                                    'pendingBasket',
+                                    isEqualTo: widget.pendingBasketRef,
+                                  )
+                                  .where(
+                                    'users',
+                                    arrayContains: currentUserReference,
+                                  ),
                               singleRecord: true,
                             ).then((s) => s.firstOrNull);
                             _shouldSetState = true;

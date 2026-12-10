@@ -666,10 +666,18 @@ class _Chat2InviteUsersWidgetState extends State<Chat2InviteUsersWidget> {
                                 _model.updatedChatThread =
                                     await queryChatsRecordOnce(
                                   queryBuilder: (chatsRecord) =>
-                                      chatsRecord.where(
-                                    'group_chat_id',
-                                    isEqualTo: widget.chatRef?.groupChatId,
-                                  ),
+                                      chatsRecord
+                                          .where(
+                                            'group_chat_id',
+                                            isEqualTo:
+                                                widget.chatRef?.groupChatId,
+                                          )
+                                          // Chats are private: the rules only
+                                          // answer queries scoped to the caller.
+                                          .where(
+                                            'users',
+                                            arrayContains: currentUserReference,
+                                          ),
                                   singleRecord: true,
                                 ).then((s) => s.firstOrNull);
                                 if (Navigator.of(context).canPop()) {
